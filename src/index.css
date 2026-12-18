@@ -90,13 +90,23 @@ select optgroup {
   scrollbar-color: #381d19 #090606;
 }
 
+/* Active drag cursor lock so grabbing never flickers while dragging sliders or map */
+html.is-grabbing,
+html.is-grabbing * {
+  cursor: grabbing !important;
+}
+
 /* Non-Glowing Matte Minecraft-Ember Range Sliders */
 input[type="range"] {
   -webkit-appearance: none;
   appearance: none;
   background: transparent;
-  cursor: pointer;
+  cursor: grab;
   height: 26px;
+}
+
+input[type="range"]:active {
+  cursor: grabbing;
 }
 
 input[type="range"]:focus {

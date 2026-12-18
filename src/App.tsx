@@ -381,6 +381,7 @@ export default function App() {
 
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [weightInputVal, setWeightInputVal] = useState<string>("");
+  const [isDraggingSlider, setIsDraggingSlider] = useState<boolean>(false);
   const [showClimatePresets, setShowClimatePresets] = useState<boolean>(false);
   const [showExporter, setShowExporter] = useState<boolean>(false);
   const [showHelpNoteModal, setShowHelpNoteModal] = useState<boolean>(false);
@@ -431,12 +432,31 @@ export default function App() {
   };
 
 
-  // LocalStorage persistence for ONLY custom sandbox biomes
+  // Release slider drag cleanly even if pointer leaves the input before release
   useEffect(() => {
-    if (dimensionBiomes["custom_sandbox"]) {
+    if (!isDraggingSlider) {
+      document.documentElement.classList.remove("is-grabbing");
+      return;
+    }
+    document.documentElement.classList.add("is-grabbing");
+    const stopDragging = () => setIsDraggingSlider(false);
+    window.addEventListener("pointerup", stopDragging);
+    window.addEventListener("pointercancel", stopDragging);
+    window.addEventListener("blur", stopDragging);
+    return () => {
+      document.documentElement.classList.remove("is-grabbing");
+      window.removeEventListener("pointerup", stopDragging);
+      window.removeEventListener("pointercancel", stopDragging);
+      window.removeEventListener("blur", stopDragging);
+    };
+  }, [isDraggingSlider]);
+
+  // LocalStorage persistence for ONLY custom sandbox biomes (deferred while dragging slider for 60fps smoothness)
+  useEffect(() => {
+    if (!isDraggingSlider && dimensionBiomes["custom_sandbox"]) {
       localStorage.setItem("sandbox_biomes_v3", JSON.stringify(dimensionBiomes["custom_sandbox"]));
     }
-  }, [dimensionBiomes["custom_sandbox"]]);
+  }, [dimensionBiomes["custom_sandbox"], isDraggingSlider]);
 
   const biomes = useMemo(() => {
     return dimensionBiomes[selectedDimensionId] || [];
@@ -993,10 +1013,12 @@ export default function App() {
   const [showOceans, setShowOceans] = useState<boolean>(true);
   const [showRivers, setShowRivers] = useState<boolean>(true);
   const [isDragging, setIsDragging] = useState<boolean>(false);
-  const [isDraggingSlider, setIsDraggingSlider] = useState<boolean>(false);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dragStartRef = useRef<{ x: number; y: number; cx: number; cz: number } | null>(null);
+  const imageDataRef = useRef<ImageData | null>(null);
+  const renderFnRef = useRef<() => void>(() => {});
+  const rafIdRef = useRef<number>(0);
 
   // Hover coordinate inspection state
   const [hoveredCoords, setHoveredCoords] = useState<{
@@ -1026,6 +1048,18 @@ export default function App() {
     return { t, h, c, e, w, d, riverVal };
   }, [noiseSamplers]);
 
+  // Precompute Overworld ocean/river subsets once instead of allocating arrays per pixel
+  const overworldWaterLookup = useMemo(() => {
+    if (selectedDimensionId !== "overworld") {
+      return { oceanBiomes: [] as Biome[], riverBiome: undefined as Biome | undefined, frozenRiverBiome: undefined as Biome | undefined };
+    }
+    return {
+      oceanBiomes: biomes.filter(b => b.id.includes("ocean")),
+      riverBiome: biomes.find(b => b.id === "river"),
+      frozenRiverBiome: biomes.find(b => b.id === "frozen_river"),
+    };
+  }, [biomes, selectedDimensionId]);
+
   // Map arbitrary 6D climate back to closest matching biome
   const getBiomeAtNoise = useCallback((
     t: number, h: number, c: number, e: number, w: number, d: number, riverVal: number
@@ -1048,8 +1082,7 @@ export default function App() {
     // Standard water overlays (Oceans & Rivers) - specific to Overworld dimension
     if (selectedDimensionId === "overworld") {
       if (showOceans && c < -0.19) {
-        // Find nearest ocean biome based on temperature and humidity
-        const oceanBiomes = biomes.filter(b => b.id.includes("ocean"));
+        const { oceanBiomes } = overworldWaterLookup;
         let minOceanDist = Infinity;
         let matchedOcean = bestBiome;
         for (const b of oceanBiomes) {
@@ -1067,14 +1100,13 @@ export default function App() {
           bestBiome = matchedOcean;
         }
       } else if (showRivers && Math.abs(riverVal - 0.5) < 0.045 && c > -0.15) {
-        // Return standard river or frozen river based on temperature
-        const riverBiome = biomes.find(b => b.id === (t < -0.45 ? "frozen_river" : "river"));
+        const riverBiome = t < -0.45 ? overworldWaterLookup.frozenRiverBiome : overworldWaterLookup.riverBiome;
         if (riverBiome) bestBiome = riverBiome;
       }
     }
 
     return bestBiome;
-  }, [biomes, showOceans, showRivers, selectedDimensionId, matchingAlgorithm]);
+  }, [biomes, showOceans, showRivers, selectedDimensionId, matchingAlgorithm, overworldWaterLookup]);
 
   // Pre-parse biome RGB to avoid string splitting and parseInt in tight pixel loops
   const biomeRgbMap = useMemo(() => {
@@ -1089,114 +1121,129 @@ export default function App() {
     return map;
   }, [biomes]);
 
-  // Main canvas rendering optimized with RAF and precomputed colors
-  useEffect(() => {
+  // Keep latest render routine in a ref so continuous slider drags coalesce at 60fps without canceling in-flight frames
+  renderFnRef.current = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    let animId: number;
+    const width = canvas.width;
+    const height = canvas.height;
+    if (!imageDataRef.current || imageDataRef.current.width !== width || imageDataRef.current.height !== height) {
+      imageDataRef.current = ctx.createImageData(width, height);
+    }
+    const imgData = imageDataRef.current;
+    const data = imgData.data;
+    const step = (isDragging || isDraggingSlider) ? 4 : 1;
 
-    const render = () => {
-      const width = canvas.width;
-      const height = canvas.height;
-      const imgData = ctx.createImageData(width, height);
-      const step = (isDragging || isDraggingSlider) ? 4 : 1;
+    if (mapMode === "slice") {
+      // 6D Coordinate Slice Projection
+      for (let py = 0; py < height; py += step) {
+        const valY = 1.0 - (py / height) * 2.0;
 
-      if (mapMode === "slice") {
-        // 6D Coordinate Slice Projection
-        for (let py = 0; py < height; py += step) {
-          const valY = 1.0 - (py / height) * 2.0;
+        for (let px = 0; px < width; px += step) {
+          const valX = -1.0 + (px / width) * 2.0;
 
-          for (let px = 0; px < width; px += step) {
-            const valX = -1.0 + (px / width) * 2.0;
+          let t = routerTemp;
+          let h = routerHum;
+          let c = routerCont;
+          let e = routerEros;
+          let w = routerWeird;
+          let d = routerDepth;
 
-            let t = routerTemp;
-            let h = routerHum;
-            let c = routerCont;
-            let e = routerEros;
-            let w = routerWeird;
-            let d = routerDepth;
+          if (xAxisDim === "temp") t = valX;
+          else if (xAxisDim === "hum") h = valX;
+          else if (xAxisDim === "cont") c = valX;
+          else if (xAxisDim === "eros") e = valX;
+          else if (xAxisDim === "weird") w = valX;
+          else if (xAxisDim === "depth") d = valX;
 
-            if (xAxisDim === "temp") t = valX;
-            else if (xAxisDim === "hum") h = valX;
-            else if (xAxisDim === "cont") c = valX;
-            else if (xAxisDim === "eros") e = valX;
-            else if (xAxisDim === "weird") w = valX;
-            else if (xAxisDim === "depth") d = valX;
+          if (yAxisDim === "temp") t = valY;
+          else if (yAxisDim === "hum") h = valY;
+          else if (yAxisDim === "cont") c = valY;
+          else if (yAxisDim === "eros") e = valY;
+          else if (yAxisDim === "weird") w = valY;
+          else if (yAxisDim === "depth") d = valY;
 
-            if (yAxisDim === "temp") t = valY;
-            else if (yAxisDim === "hum") h = valY;
-            else if (yAxisDim === "cont") c = valY;
-            else if (yAxisDim === "eros") e = valY;
-            else if (yAxisDim === "weird") w = valY;
-            else if (yAxisDim === "depth") d = valY;
+          const matched = getBiomeAtNoise(t, h, c, e, w, d, 0.5);
+          const rgb = matched ? (biomeRgbMap.get(matched.id) || [10, 7, 7]) : [10, 7, 7];
 
-            const matched = getBiomeAtNoise(t, h, c, e, w, d, 0.5);
-            const rgb = matched ? (biomeRgbMap.get(matched.id) || [10, 7, 7]) : [10, 7, 7];
+          const n = (subtleNoise(px, py, simulationSeed) * 12 - 6) | 0;
+          const r_final = Math.max(0, Math.min(255, rgb[0] + n));
+          const g_final = Math.max(0, Math.min(255, rgb[1] + n));
+          const b_final = Math.max(0, Math.min(255, rgb[2] + n));
 
-            const n = (subtleNoise(px, py, simulationSeed) * 12 - 6) | 0;
-            const r_final = Math.max(0, Math.min(255, rgb[0] + n));
-            const g_final = Math.max(0, Math.min(255, rgb[1] + n));
-            const b_final = Math.max(0, Math.min(255, rgb[2] + n));
-
-            for (let dy = 0; dy < step; dy++) {
-              for (let dx = 0; dx < step; dx++) {
-                const index = ((py + dy) * width + (px + dx)) * 4;
-                if (index < imgData.data.length) {
-                  imgData.data[index] = r_final;
-                  imgData.data[index + 1] = g_final;
-                  imgData.data[index + 2] = b_final;
-                  imgData.data[index + 3] = 255;
-                }
-              }
-            }
-          }
-        }
-      } else {
-        // Chunkbase 2D World Map Simulation
-        for (let py = 0; py < height; py += step) {
-          const worldZ = chunkbaseZ + (py - height / 2) * (chunkbaseZoom / height);
-
-          for (let px = 0; px < width; px += step) {
-            const worldX = chunkbaseX + (px - width / 2) * (chunkbaseZoom / width);
-
-            const { t, h, c, e, w, d, riverVal } = getNoiseAtCoordinates(worldX, worldZ, simulationSeed);
-            const matched = getBiomeAtNoise(t, h, c, e, w, d, riverVal);
-            const rgb = matched ? (biomeRgbMap.get(matched.id) || [10, 7, 7]) : [10, 7, 7];
-
-            const n = (subtleNoise(px, py, simulationSeed) * 10 - 5) | 0;
-            const r_final = Math.max(0, Math.min(255, rgb[0] + n));
-            const g_final = Math.max(0, Math.min(255, rgb[1] + n));
-            const b_final = Math.max(0, Math.min(255, rgb[2] + n));
-
-            for (let dy = 0; dy < step; dy++) {
-              for (let dx = 0; dx < step; dx++) {
-                const index = ((py + dy) * width + (px + dx)) * 4;
-                if (index < imgData.data.length) {
-                  imgData.data[index] = r_final;
-                  imgData.data[index + 1] = g_final;
-                  imgData.data[index + 2] = b_final;
-                  imgData.data[index + 3] = 255;
-                }
+          for (let dy = 0; dy < step; dy++) {
+            for (let dx = 0; dx < step; dx++) {
+              const index = ((py + dy) * width + (px + dx)) * 4;
+              if (index < data.length) {
+                data[index] = r_final;
+                data[index + 1] = g_final;
+                data[index + 2] = b_final;
+                data[index + 3] = 255;
               }
             }
           }
         }
       }
+    } else {
+      // Chunkbase 2D World Map Simulation
+      for (let py = 0; py < height; py += step) {
+        const worldZ = chunkbaseZ + (py - height / 2) * (chunkbaseZoom / height);
 
-      ctx.putImageData(imgData, 0, 0);
-    };
+        for (let px = 0; px < width; px += step) {
+          const worldX = chunkbaseX + (px - width / 2) * (chunkbaseZoom / width);
 
-    animId = requestAnimationFrame(render);
-    return () => cancelAnimationFrame(animId);
+          const { t, h, c, e, w, d, riverVal } = getNoiseAtCoordinates(worldX, worldZ, simulationSeed);
+          const matched = getBiomeAtNoise(t, h, c, e, w, d, riverVal);
+          const rgb = matched ? (biomeRgbMap.get(matched.id) || [10, 7, 7]) : [10, 7, 7];
+
+          const n = (subtleNoise(px, py, simulationSeed) * 10 - 5) | 0;
+          const r_final = Math.max(0, Math.min(255, rgb[0] + n));
+          const g_final = Math.max(0, Math.min(255, rgb[1] + n));
+          const b_final = Math.max(0, Math.min(255, rgb[2] + n));
+
+          for (let dy = 0; dy < step; dy++) {
+            for (let dx = 0; dx < step; dx++) {
+              const index = ((py + dy) * width + (px + dx)) * 4;
+              if (index < data.length) {
+                data[index] = r_final;
+                data[index + 1] = g_final;
+                data[index + 2] = b_final;
+                data[index + 3] = 255;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    ctx.putImageData(imgData, 0, 0);
+  };
+
+  useEffect(() => {
+    if (!rafIdRef.current) {
+      rafIdRef.current = requestAnimationFrame(() => {
+        rafIdRef.current = 0;
+        renderFnRef.current();
+      });
+    }
   }, [
     biomes, biomeRgbMap, xAxisDim, yAxisDim, routerTemp, routerHum, routerCont, routerEros, routerWeird, routerDepth,
     mapMode, chunkbaseX, chunkbaseZ, chunkbaseZoom, showOceans, showRivers, simulationSeed,
     getNoiseAtCoordinates, getBiomeAtNoise, isDragging, isDraggingSlider
   ]);
+
+  useEffect(() => {
+    return () => {
+      if (rafIdRef.current) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = 0;
+      }
+    };
+  }, []);
 
   // Canvas Interactions
   const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -1780,8 +1827,10 @@ export default function App() {
                                 type="range"
                                 min="-2.0"
                                 max="2.0"
-                                step="0.05"
+                                step="0.01"
                                 value={range.min}
+                                onPointerDown={() => setIsDraggingSlider(true)}
+                                onBlur={() => setIsDraggingSlider(false)}
                                 onChange={(e) => handlePointRangeChange(selectedBiomeId, selectedPointIndex, dim.key, "min", parseFloat(e.target.value))}
                                 className="flex-1 min-w-0 w-full"
                               />
@@ -1798,8 +1847,10 @@ export default function App() {
                                 type="range"
                                 min="-2.0"
                                 max="2.0"
-                                step="0.05"
+                                step="0.01"
                                 value={range.max}
+                                onPointerDown={() => setIsDraggingSlider(true)}
+                                onBlur={() => setIsDraggingSlider(false)}
                                 onChange={(e) => handlePointRangeChange(selectedBiomeId, selectedPointIndex, dim.key, "max", parseFloat(e.target.value))}
                                 className="flex-1 min-w-0 w-full"
                               />
