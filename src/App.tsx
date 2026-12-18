@@ -57,6 +57,7 @@ import {
   Laptop,
   MousePointerClick
 } from "lucide-react";
+import { EmberSelect } from "./components/EmberSelect";
 import { 
   BACKWOODS_DIMENSIONS,
   VANILLA_DIMENSIONS, 
@@ -353,7 +354,8 @@ const getOriginalBaseRarity = (biomeId: string): number => {
 
 export default function App() {
   // Dimension state: custom Backwoods dimensions, Vanilla, or custom_sandbox
-  const [selectedDimensionId, setSelectedDimensionId] = useState<string>("the_grain");
+  const [selectedDimensionId, setSelectedDimensionId] = useState<string>("custom_sandbox");
+  const [mobileTab, setMobileTab] = useState<"biomes" | "sliders" | "map">("biomes");
   const [dimensionBiomes, setDimensionBiomes] = useState<{ [dimId: string]: Biome[] }>(() => {
     const initial: { [dimId: string]: Biome[] } = {};
     for (const d of BACKWOODS_DIMENSIONS) {
@@ -458,7 +460,7 @@ export default function App() {
   }, [selectedDimensionId]);
 
   // Selected biome for manual point details / sliders
-  const [selectedBiomeId, setSelectedBiomeId] = useState<string>("splinter_nest");
+  const [selectedBiomeId, setSelectedBiomeId] = useState<string>("sandbox_valley");
 
   useEffect(() => {
     if (biomes.length > 0) {
@@ -1213,8 +1215,9 @@ export default function App() {
     if (!canvas) return;
 
     const rect = canvas.getBoundingClientRect();
-    const px = e.clientX - rect.left;
-    const py = e.clientY - rect.top;
+    if (!rect.width || !rect.height) return;
+    const px = (e.clientX - rect.left) * (canvas.width / rect.width);
+    const py = (e.clientY - rect.top) * (canvas.height / rect.height);
 
     if (px >= 0 && px <= canvas.width && py >= 0 && py <= canvas.height) {
       if (mapMode === "chunkbase") {
@@ -1319,115 +1322,180 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen w-full flex flex-col bg-[#070505] text-[#a4a090] font-sans antialiased selection:bg-[#ff7043] selection:text-white overflow-x-hidden">
+    <div className="min-h-screen w-full flex flex-col bg-[#070505] bg-[radial-gradient(ellipse_85%_35%_at_50%_0%,rgba(255,112,67,0.055),transparent)] text-[#b4ae9e] font-sans antialiased selection:bg-[#ff7043] selection:text-white overflow-x-hidden">
       
       {/* HEADER SECTION */}
-      <header className="border-b border-[#1c1212] bg-[#0c0808] py-2 px-4 sm:px-6 shrink-0">
-        <div className="max-w-[1700px] mx-auto w-full flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-          <div className="flex flex-col">
-            <h1 className="text-base sm:text-lg font-bold tracking-tight text-white">
+      <header className="border-b border-[#221414] bg-[#0c0808]/95 backdrop-blur-sm py-2 sm:py-3 px-3 sm:px-6 shrink-0">
+        <div className="max-w-[1720px] mx-auto w-full flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3 min-w-0">
+          <div className="flex flex-col gap-0.5 min-w-0">
+            <h1 className="text-base sm:text-xl font-bold tracking-tight text-white leading-tight break-words">
               Backwoods Biome Rarity Calculator
             </h1>
-            <p className="text-xs text-[#a4a090]">Custom Mod Dimensions & Mojang Multi-Noise 6D Coordinate Matcher</p>
+            <p className="hidden sm:block text-[13px] text-[#9b9485] leading-snug">Custom Mod Dimensions & Mojang Multi-Noise 6D Coordinate Matcher</p>
           </div>
           
-          <div className="flex items-center gap-2.5 self-start sm:self-auto">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto min-w-0">
             {/* HELP NOTE BUTTON: Standard themed button with NO emoji */}
             <button
               type="button"
               onClick={() => setShowHelpNoteModal(true)}
-              className="flex items-center gap-1.5 text-xs bg-[#1a0f0e] hover:bg-[#251513] text-[#ff8a65] hover:text-white border border-[#521c16] hover:border-[#ff7043] px-2.5 py-1 rounded font-mono font-bold transition cursor-pointer"
+              className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-[13px] bg-[#1a0f0e] hover:bg-[#281614] text-[#ff8a65] hover:text-white border border-[#521c16] hover:border-[#ff7043] px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-lg font-mono font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 max-w-full"
               title="Open multi-noise guide and biome configuration notes"
             >
-              <FileText className="h-3.5 w-3.5 text-[#ff7043]" />
-              Help Note
+              <FileText className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#ff7043] shrink-0" />
+              <span>Help Note</span>
             </button>
             {/* SECRET BUTTON HIDDEN IN PLAIN SIGHT: Diagnostic telemetry & visitor tracking */}
             <button
               type="button"
               onClick={() => setShowStatsModal(true)}
-              className="flex items-center gap-2 text-xs bg-[#110c0c] hover:bg-[#1a0f0e] border border-[#221313] hover:border-[#521c16] px-2.5 py-1 rounded transition cursor-pointer group"
+              className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-[13px] bg-[#110c0c] hover:bg-[#1a0f0e] border border-[#2a1717] hover:border-[#521c16] px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-lg transition-colors cursor-pointer group min-w-0 max-w-full"
               title="Matrix Diagnostic & Visitor Analytics"
             >
-              <span className="h-2 w-2 bg-emerald-500 rounded-full animate-pulse group-hover:bg-[#ff7043] transition-colors"></span>
-              <span className="text-[#a4a090] group-hover:text-[#ff8a65] font-mono text-xs transition-colors">Precision: 6D Noise Matrix</span>
+              <span className="h-2 w-2 bg-emerald-500 rounded-full group-hover:bg-[#ff7043] transition-colors shrink-0"></span>
+              <span className="text-[#b4ae9e] group-hover:text-[#ffab91] font-mono text-xs sm:text-[13px] transition-colors truncate">Precision: 6D Noise Matrix</span>
             </button>
           </div>
         </div>
       </header>
 
+      {/* MOBILE SECTION NAVIGATION BAR (Eliminates excessive vertical scrolling on phones) */}
+      <nav className="lg:hidden sticky top-0 z-30 border-b border-[#221414] bg-[#090606]/95 backdrop-blur-sm px-2.5 py-2 shrink-0" aria-label="Mobile workspace sections">
+        <div className="grid grid-cols-3 gap-1 bg-[#110c0c] p-1 rounded-xl border border-[#261616] font-mono text-xs">
+          <button
+            type="button"
+            onClick={() => { setMobileTab("biomes"); window.scrollTo({ top: 0 }); }}
+            className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg font-bold transition-colors cursor-pointer min-w-0 ${
+              mobileTab === "biomes"
+                ? "bg-[#ff7043] text-[#080808]"
+                : "text-[#9b9485] hover:text-white"
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Biomes ({biomes.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => { setMobileTab("sliders"); window.scrollTo({ top: 0 }); }}
+            className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg font-bold transition-colors cursor-pointer min-w-0 ${
+              mobileTab === "sliders"
+                ? "bg-[#ff7043] text-[#080808]"
+                : "text-[#9b9485] hover:text-white"
+            }`}
+          >
+            <Sliders className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Tune 6D</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => { setMobileTab("map"); window.scrollTo({ top: 0 }); }}
+            className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg font-bold transition-colors cursor-pointer min-w-0 ${
+              mobileTab === "map"
+                ? "bg-[#ff7043] text-[#080808]"
+                : "text-[#9b9485] hover:text-white"
+            }`}
+          >
+            <MapIcon className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Map & Fit</span>
+          </button>
+        </div>
+      </nav>
+
       {/* CORE CONTENT LAYOUT */}
-      <main className="flex-1 w-full max-w-[1700px] mx-auto p-2.5 sm:p-3.5 grid grid-cols-1 lg:grid-cols-12 gap-3 min-h-0 lg:h-[calc(100vh-54px)] lg:overflow-hidden">
+      <main className="flex-1 w-full max-w-[1720px] mx-auto p-2.5 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-3.5 min-h-0 min-w-0 lg:h-[calc(100vh-70px)] lg:overflow-hidden">
         
         {/* LEFT COLUMN: SELECTION, ROUTER INPUTS, SLIDERS & DIAGNOSTICS (7 COLS) */}
-        <section className="lg:col-span-7 flex flex-col gap-2.5 h-full lg:overflow-y-auto pr-0 lg:pr-1.5 pb-4">
+        <section className={`lg:col-span-7 min-w-0 w-full flex-col gap-2.5 sm:gap-3 h-full lg:overflow-y-auto pr-0 lg:pr-2 pb-2 sm:pb-4 ${mobileTab === "map" ? "hidden lg:flex" : "flex"}`}>
           
           {/* DIMENSION SELECTOR & LIST */}
-          <div className="bg-[#0c0808] border border-[#1c1212] rounded-xl p-2.5 sm:p-3">
-            <div className="bg-[#110c0c] border border-[#221313] p-2 rounded-lg mb-2">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <label className="text-xs text-[#ff7043] font-mono uppercase tracking-wider font-bold">
-                  Active Worldgen Dimension
-                </label>
-                {/* THEME REMINDER: Dropdowns must use #0a0505 background with #521c16 borders and #ff7043 focus/ember accents */}
-                <div className="relative sm:w-72">
-                  <select
+          <div className={`bg-[#0c0808] border border-[#221414] rounded-xl p-2.5 sm:p-4 shadow-[inset_0_1px_0_0_rgba(255,138,101,0.04)] min-w-0 ${mobileTab === "biomes" ? "block" : "hidden lg:block"}`}>
+            <div className="bg-[#110c0c] border border-[#261616] p-2.5 sm:p-3 rounded-lg mb-3 min-w-0">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 min-w-0">
+                <div className="flex flex-col gap-0.5 min-w-0">
+                  <label className="text-[13px] text-[#ff7043] font-mono uppercase tracking-wider font-bold">
+                    Active Worldgen Dimension
+                  </label>
+                  {selectedDimension && (
+                    <span className="text-xs text-[#8f8879] font-mono break-words">
+                      {biomes.length} biome{biomes.length === 1 ? "" : "s"}
+                      {selectedDimension.seaLevel !== undefined ? ` · Sea Y=${selectedDimension.seaLevel}` : ""}
+                      {selectedDimension.defaultBlock ? ` · ${selectedDimension.defaultBlock}` : ""}
+                    </span>
+                  )}
+                </div>
+                <div className="w-full sm:w-80 min-w-0">
+                  <EmberSelect
+                    ariaLabel="Active Worldgen Dimension"
                     value={selectedDimensionId}
-                    onChange={(e) => setSelectedDimensionId(e.target.value)}
-                    className="w-full appearance-none bg-[#0a0505] hover:bg-[#120a0a] border border-[#521c16] hover:border-[#ff7043]/60 focus:border-[#ff7043] focus:ring-1 focus:ring-[#ff7043] rounded-lg pl-3 pr-9 py-1.5 text-[#ffab91] text-xs font-mono tracking-wide cursor-pointer transition-colors shadow-sm focus:outline-none"
-                  >
-                    <optgroup label="── Backwoods Mod Dimensions ──" className="text-[#ff7043] font-bold bg-[#0c0808]">
-                      <option value="the_grain" className="text-[#e0d8cf] bg-[#0c0808] py-1">The Grain (6 Biomes)</option>
-                      <option value="the_petrified_weald" className="text-[#e0d8cf] bg-[#0c0808] py-1">The Petrified Weald (5 Biomes)</option>
-                      <option value="backwoods" className="text-[#e0d8cf] bg-[#0c0808] py-1">The Backwoods (3 Biomes)</option>
-                      <option value="the_familiar" className="text-[#e0d8cf] bg-[#0c0808] py-1">The Familiar (8 Biomes)</option>
-                      <option value="rotting" className="text-[#e0d8cf] bg-[#0c0808] py-1">Rotting (1 Biome)</option>
-                      <option value="the_still" className="text-[#e0d8cf] bg-[#0c0808] py-1">The Still (1 Biome)</option>
-                      <option value="the_sub_strata" className="text-[#e0d8cf] bg-[#0c0808] py-1">The Sub Strata (1 Biome)</option>
-                      <option value="loss" className="text-[#e0d8cf] bg-[#0c0808] py-1">Loss (1 Biome)</option>
-                    </optgroup>
-                    <optgroup label="── Vanilla Minecraft Reference ──" className="text-[#4db6ac] font-bold bg-[#0c0808]">
-                      <option value="overworld" className="text-[#e0d8cf] bg-[#0c0808] py-1">Overworld (53 Biomes)</option>
-                      <option value="nether" className="text-[#e0d8cf] bg-[#0c0808] py-1">Nether (5 Biomes)</option>
-                    </optgroup>
-                    <optgroup label="── Sandbox Arena ──" className="text-[#ffb74d] font-bold bg-[#0c0808]">
-                      <option value="custom_sandbox" className="text-[#e0d8cf] bg-[#0c0808] py-1">Custom Sandbox ({(dimensionBiomes["custom_sandbox"] || []).length} Biomes)</option>
-                    </optgroup>
-                  </select>
-                  <ChevronDown className="w-3.5 h-3.5 text-[#ff7043] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none transition-transform" />
+                    onChange={setSelectedDimensionId}
+                    groups={[
+                      {
+                        label: "Backwoods Mod Dimensions",
+                        labelColorClass: "text-[#ff7043]",
+                        options: [
+                          { value: "the_grain", label: "The Grain (6 Biomes)" },
+                          { value: "the_petrified_weald", label: "The Petrified Weald (5 Biomes)" },
+                          { value: "backwoods", label: "The Backwoods (3 Biomes)" },
+                          { value: "the_familiar", label: "The Familiar (8 Biomes)" },
+                          { value: "rotting", label: "Rotting (1 Biome)" },
+                          { value: "the_still", label: "The Still (1 Biome)" },
+                          { value: "the_sub_strata", label: "The Sub Strata (1 Biome)" },
+                          { value: "loss", label: "Loss (1 Biome)" },
+                        ],
+                      },
+                      {
+                        label: "Vanilla Minecraft Reference",
+                        labelColorClass: "text-[#4db6ac]",
+                        options: [
+                          { value: "overworld", label: "Overworld (53 Biomes)" },
+                          { value: "nether", label: "Nether (5 Biomes)" },
+                        ],
+                      },
+                      {
+                        label: "Sandbox Arena",
+                        labelColorClass: "text-[#ffb74d]",
+                        options: [
+                          {
+                            value: "custom_sandbox",
+                            label: `Custom Sandbox (${(dimensionBiomes["custom_sandbox"] || []).length} Biomes)`,
+                          },
+                        ],
+                      },
+                    ]}
+                  />
                 </div>
               </div>
             </div>
 
 
-            <div className="flex items-center justify-between gap-3 mb-2.5">
-              <h2 className="text-sm font-bold tracking-wider uppercase text-white flex items-center gap-2">
-                <Sliders className="h-4 w-4 text-[#ff7043]" />
-                Registered Biomes Directory
+            <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3 min-w-0">
+              <h2 className="text-sm sm:text-[15px] font-bold tracking-wider uppercase text-white flex items-center gap-2 min-w-0">
+                <Sliders className="h-4 w-4 text-[#ff7043] shrink-0" />
+                <span className="truncate">Registered Biomes Directory</span>
               </h2>
               {selectedDimensionId === "custom_sandbox" && (
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   {/* THEME REMINDER: Interactive buttons must use solid ember or emerald styling with #1c1212 borders */}
                   <button 
                     onClick={handleAddCustomBiome}
-                    className="text-xs text-white hover:bg-[#203a20] transition flex items-center gap-1.5 bg-[#142914] border border-[#235e23] px-2.5 py-1 rounded cursor-pointer font-bold font-mono"
+                    className="text-[13px] text-white hover:bg-[#203a20] transition-colors flex items-center gap-1.5 bg-[#142914] border border-[#235e23] px-3.5 py-1.5 rounded-lg cursor-pointer font-bold font-mono whitespace-nowrap shrink-0"
                   >
-                    <Plus className="h-3 w-3 text-[#4db6ac]" />
+                    <Plus className="h-3.5 w-3.5 text-[#4db6ac]" />
                     Add Biome
                   </button>
                   <button 
                     onClick={handleRestoreDimensionDefaults}
-                    className="text-xs text-red-400 hover:bg-red-950/20 transition flex items-center gap-1 bg-[#1a0c0c] border border-[#5c1a1a] px-2.5 py-1 rounded cursor-pointer font-bold font-mono"
+                    className="text-[13px] text-red-300 hover:bg-red-950/30 transition-colors flex items-center gap-1.5 bg-[#1a0c0c] border border-[#5c1a1a] px-3.5 py-1.5 rounded-lg cursor-pointer font-bold font-mono whitespace-nowrap shrink-0"
                     title="Restore default biomes and settings for this dimension"
                   >
-                    <RefreshCw className="h-3 w-3 text-red-500" />
+                    <RefreshCw className="h-3.5 w-3.5 text-red-400" />
                     Reset Sandbox
                   </button>
                 </div>
               )}
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto pr-1">
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-60 overflow-y-auto pr-1">
               {biomes.map(b => {
                 const isSelected = b.id === selectedBiomeId;
                 const rarityInfo = biomeRarities.find(r => r.id === b.id);
@@ -1436,34 +1504,34 @@ export default function App() {
                   <div
                     key={b.id}
                     onClick={() => setSelectedBiomeId(b.id)}
-                    className={`p-2 rounded-lg text-left border transition flex flex-col justify-between cursor-pointer ${
+                    className={`p-2.5 sm:p-3 rounded-xl text-left border transition-colors flex flex-col justify-between min-w-0 cursor-pointer ${
                       isSelected 
-                        ? "bg-[#221010] border-[#ff7043] text-white shadow-md shadow-[#ff7043]/5" 
-                        : "bg-[#0d0909] border-[#1f1313] hover:border-[#3d2727] text-[#a4a090]"
+                        ? "bg-[#221010] border-[#ff7043] ring-1 ring-[#ff7043]/25 text-white" 
+                        : "bg-[#0e0909] border-[#221515] hover:border-[#472929] hover:bg-[#130c0c] text-[#b4ae9e]"
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-1.5 w-full">
-                      <div className="flex items-center gap-1.5 truncate flex-1 min-w-0" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex items-center justify-between gap-2 w-full min-w-0">
+                      <div className="flex items-center gap-2 truncate flex-1 min-w-0" onClick={(e) => e.stopPropagation()}>
                         {isEditable ? (
                           <>
                             <input
                               type="color"
                               value={b.color}
                               onChange={(e) => handleUpdateCustomBiomeColor(b.id, e.target.value)}
-                              className="w-3.5 h-3.5 rounded cursor-pointer border-0 p-0 bg-transparent shrink-0 focus:outline-none"
+                              className="w-4 h-4 rounded cursor-pointer border-0 p-0 bg-transparent shrink-0 focus:outline-none"
                               title="Set biome color"
                             />
                             <input
                               type="text"
                               value={b.name}
                               onChange={(e) => handleUpdateCustomBiomeName(b.id, e.target.value)}
-                              className="bg-transparent border-b border-transparent hover:border-[#ff7043]/30 focus:border-[#ff7043] text-white font-semibold text-xs truncate focus:outline-none w-full py-0.5 font-mono"
+                              className="bg-transparent border-b border-transparent hover:border-[#ff7043]/30 focus:border-[#ff7043] text-white font-semibold text-[13px] truncate focus:outline-none w-full py-0.5 font-mono"
                             />
                           </>
                         ) : (
                           <>
-                            <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: b.color }} />
-                            <span className="font-semibold text-xs truncate font-mono text-white">{b.name}</span>
+                            <span className="w-3 h-3 rounded-full shrink-0 ring-1 ring-white/15" style={{ backgroundColor: b.color }} />
+                            <span className="font-semibold text-[13px] truncate font-mono text-white">{b.name}</span>
                           </>
                         )}
                       </div>
@@ -1473,15 +1541,16 @@ export default function App() {
                             e.stopPropagation();
                             handleDeleteCustomBiome(b.id);
                           }}
-                          className="p-0.5 text-red-400 hover:text-red-300 hover:bg-[#2c1313] rounded transition shrink-0 cursor-pointer"
+                          className="p-1 text-red-400 hover:text-red-300 hover:bg-[#2c1313] rounded-md transition-colors shrink-0 cursor-pointer"
+                          title="Delete custom biome"
                         >
-                          <Trash2 className="h-3 w-3" />
+                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       )}
                     </div>
-                    <div className="text-[10px] text-[#8c8779] flex items-center justify-between mt-1 font-mono">
-                      <span>Occurence:</span>
-                      <span className={`font-semibold ${rarityInfo?.colorClass}`}>
+                    <div className="text-xs text-[#9b9485] flex items-center justify-between gap-2 mt-1.5 font-mono min-w-0">
+                      <span className="truncate">Occurrence:</span>
+                      <span className={`font-semibold shrink-0 ${rarityInfo?.colorClass}`}>
                         {rarityInfo ? rarityInfo.spacePercent.toFixed(3) : "0"}%
                       </span>
                     </div>
@@ -1493,20 +1562,20 @@ export default function App() {
 
           {/* BIOME CONFIGURATION PLACEMENT POINTS */}
           {selectedBiome && (
-            <div className="bg-[#0c0808] border border-[#1c1212] rounded-xl p-2.5 sm:p-3 flex flex-col gap-2.5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-[#1c1212] pb-2 gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="w-3.5 h-3.5 rounded-full shrink-0" style={{ backgroundColor: selectedBiome.color }} />
-                  <div>
-                    <h3 className="text-sm font-bold text-white">{selectedBiome.name} Placement Regions</h3>
-                    <p className="text-xs text-[#8c8779] font-mono">This biome generates in {selectedBiome.points.length} distinct multi-noise region{selectedBiome.points.length > 1 ? "s" : ""}</p>
+            <div className={`bg-[#0c0808] border border-[#221414] rounded-xl p-2.5 sm:p-4 flex-col gap-2.5 sm:gap-3 shadow-[inset_0_1px_0_0_rgba(255,138,101,0.04)] min-w-0 ${mobileTab === "sliders" ? "flex" : "hidden lg:flex"}`}>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-[#221414] pb-2.5 gap-2 min-w-0">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-4 h-4 rounded-full shrink-0 ring-1 ring-white/20" style={{ backgroundColor: selectedBiome.color }} />
+                  <div className="min-w-0">
+                    <h3 className="text-sm sm:text-[15px] font-bold text-white break-words sm:truncate">{selectedBiome.name} Placement Regions</h3>
+                    <p className="text-xs sm:text-[13px] text-[#9b9485] font-mono break-words">This biome generates in {selectedBiome.points.length} distinct multi-noise region{selectedBiome.points.length > 1 ? "s" : ""}</p>
                   </div>
                 </div>
 
                 {selectedDimensionId === "custom_sandbox" && (
                   <button
                     onClick={handleAddPointToSelectedBiome}
-                    className="text-xs text-emerald-400 hover:bg-[#203a20] transition bg-[#142914] border border-[#235e23] px-2.5 py-1 rounded font-mono cursor-pointer font-bold shrink-0"
+                    className="text-[13px] text-emerald-300 hover:bg-[#203a20] transition-colors bg-[#142914] border border-[#235e23] px-3.5 py-1.5 rounded-lg font-mono cursor-pointer font-bold shrink-0 whitespace-nowrap self-start sm:self-auto"
                   >
                     + Add Region
                   </button>
@@ -1514,22 +1583,22 @@ export default function App() {
               </div>
 
               {/* Point Tabs */}
-              <div className="flex flex-wrap gap-1.5 border-b border-[#1f1313] pb-1.5">
+              <div className="flex flex-wrap gap-2 border-b border-[#221414] pb-2 min-w-0">
                 {selectedBiome.points.map((pt, idx) => {
                   const vol = calculatePointVolume(pt);
                   return (
                     <button
                       key={idx}
                       onClick={() => setSelectedPointIndex(idx)}
-                      className={`px-2.5 py-1 text-xs font-mono rounded-lg border transition cursor-pointer flex items-center gap-1.5 ${
+                      className={`px-3 py-1.5 text-[13px] font-mono rounded-lg border transition-colors cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 max-w-full ${
                         selectedPointIndex === idx
-                          ? "bg-[#2c1512] text-white border-[#ff7043]"
-                          : "bg-[#0d0909] text-[#8c8779] border-transparent hover:border-[#3a2222]"
+                          ? "bg-[#2c1512] text-white border-[#ff7043] font-semibold"
+                          : "bg-[#0e0909] text-[#9b9485] border-[#221414] hover:border-[#472929] hover:text-white"
                       }`}
                     >
-                      Region #{idx + 1}
-                      <span className="text-[10px] bg-[#110c0c] px-1 py-0.5 rounded text-[#70685c]">
-                        Vol: {vol.toFixed(4)}
+                      <span>Region #{idx + 1}</span>
+                      <span className="text-xs text-[#8c8476]">
+                        · Vol {vol.toFixed(4)}
                       </span>
                       {selectedDimensionId === "custom_sandbox" && selectedBiome.points.length > 1 && (
                         <span 
@@ -1537,7 +1606,8 @@ export default function App() {
                             e.stopPropagation();
                             handleDeletePointFromSelectedBiome(idx);
                           }}
-                          className="text-red-400 hover:text-red-300 ml-1 font-bold text-xs"
+                          className="text-red-400 hover:text-red-300 ml-0.5 font-bold text-sm leading-none"
+                          title="Delete region"
                         >
                           ×
                         </span>
@@ -1548,13 +1618,13 @@ export default function App() {
               </div>
 
               {activePoint ? (
-                <div className="flex flex-col gap-2 mt-0.5">
+                <div className="flex flex-col gap-3 mt-0.5 min-w-0">
                   
                   {/* Consolidated Generation Weight & Climate Scale Toolbar */}
-                  <div className="bg-[#110c0c] border border-[#221313] p-2 rounded-lg flex flex-col gap-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-mono text-[#4db6ac] font-bold uppercase tracking-wider">Weight:</span>
+                  <div className="bg-[#110c0c] border border-[#261616] p-3 rounded-xl flex flex-col gap-2.5 min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[13px] font-mono text-[#4db6ac] font-bold uppercase tracking-wider">Weight:</span>
                         <input
                           type="number"
                           step="0.01"
@@ -1568,36 +1638,36 @@ export default function App() {
                               handleCommitWeight(selectedBiome, weightInputVal);
                             }
                           }}
-                          className="w-14 bg-[#050303] border border-[#235e5e]/40 rounded px-1.5 py-0.5 text-white text-xs font-mono text-center focus:outline-none focus:border-[#4db6ac]"
+                          className="w-20 bg-[#060404] border border-[#2a6b6b]/50 rounded-lg px-2.5 py-1 text-white text-[13px] font-mono text-center focus:outline-none focus:border-[#4db6ac]"
                         />
                         <button
                           onClick={() => handleResetBiomeToDefault(selectedBiome.id)}
-                          className="text-xs bg-rose-950/40 text-rose-300 hover:bg-rose-950/60 border border-rose-900/50 rounded px-1.5 py-0.5 font-mono cursor-pointer transition font-bold"
+                          className="text-[13px] bg-rose-950/40 text-rose-200 hover:bg-rose-950/70 border border-rose-900/60 rounded-lg px-3 py-1 font-mono cursor-pointer transition-colors font-semibold whitespace-nowrap shrink-0"
                           title="Reset biome baseRarity and climate slider values to original defaults"
                         >
                           Reset ({getOriginalBaseRarity(selectedBiome.id).toFixed(2)})
                         </button>
                       </div>
 
-                      <div className="flex items-center gap-1">
-                        <span className="text-xs font-mono text-[#ff7043] font-bold uppercase mr-1">Scale:</span>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-[13px] font-mono text-[#ff7043] font-bold uppercase mr-1">Scale:</span>
                         <button 
                           onClick={() => handleApplyPreset("moderate")}
-                          className="px-2 py-0.5 rounded bg-[#ff7043] hover:bg-[#ff8a65] text-[#080808] font-bold text-xs font-mono transition cursor-pointer"
+                          className="px-3 py-1 rounded-lg bg-[#ff7043] hover:bg-[#ff8a65] text-[#080808] font-bold text-[13px] font-mono transition-colors cursor-pointer whitespace-nowrap shrink-0"
                           title="Expands ranges of this region around its coordinate center to boost generation chance."
                         >
                           Moderate
                         </button>
                         <button 
                           onClick={() => handleApplyPreset("frequent")}
-                          className="px-2 py-0.5 rounded bg-[#d84315] hover:bg-[#ff7043] text-white font-bold text-xs font-mono transition cursor-pointer"
+                          className="px-3 py-1 rounded-lg bg-[#d84315] hover:bg-[#ff7043] text-white font-bold text-[13px] font-mono transition-colors cursor-pointer whitespace-nowrap shrink-0"
                           title="Significantly broadens range boundaries of this region to make it common."
                         >
                           Frequent
                         </button>
                         <button 
                           onClick={() => handleApplyPreset("restored")}
-                          className="px-2 py-0.5 rounded bg-[#201414] border border-[#ff7043]/20 text-[#8c8779] hover:text-white text-xs font-mono transition cursor-pointer"
+                          className="px-3 py-1 rounded-lg bg-[#1d1212] border border-[#ff7043]/25 text-[#a4a090] hover:text-white hover:border-[#ff7043]/60 text-[13px] font-mono transition-colors cursor-pointer whitespace-nowrap shrink-0"
                           title="Restores this biome to original mod repository settings."
                         >
                           Default
@@ -1605,17 +1675,17 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1 pt-1.5 border-t border-[#1a1111]">
-                      <span className="text-[10px] font-mono text-[#70685c] mr-1">Multipliers:</span>
+                    <div className="flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-[#1f1313]">
+                      <span className="text-xs font-mono text-[#8c8476] mr-1">Multipliers:</span>
                       <button 
                         onClick={() => handleUpdateCustomBiomeBaseRarity(selectedBiome.id, 1.0, "common")} 
-                        className="px-1.5 py-0.5 bg-[#0d0909] border border-[#1f1313] hover:bg-[#1f1313] text-[#70685c] rounded text-xs cursor-pointer font-mono"
+                        className="px-2.5 py-1 bg-[#0d0909] border border-[#261717] hover:border-[#472929] hover:bg-[#191010] text-[#b4ae9e] hover:text-white rounded-md text-xs cursor-pointer font-mono transition-colors whitespace-nowrap shrink-0"
                       >
                         Common (1.0)
                       </button>
                       <button 
                         onClick={() => handleUpdateCustomBiomeBaseRarity(selectedBiome.id, 0.15, "rare")} 
-                        className="px-1.5 py-0.5 bg-[#0d0909] border border-[#1f1313] hover:bg-[#1f1313] text-[#70685c] rounded text-xs cursor-pointer font-mono"
+                        className="px-2.5 py-1 bg-[#0d0909] border border-[#261717] hover:border-[#472929] hover:bg-[#191010] text-[#b4ae9e] hover:text-white rounded-md text-xs cursor-pointer font-mono transition-colors whitespace-nowrap shrink-0"
                       >
                         Rare (0.15)
                       </button>
@@ -1624,7 +1694,7 @@ export default function App() {
                           const orig = getOriginalBaseRarity(selectedBiome.id);
                           handleUpdateCustomBiomeBaseRarity(selectedBiome.id, selectedBiome.baseRarity + orig * 1.0, "multiply", 2.0);
                         }} 
-                        className="px-1.5 py-0.5 bg-[#4db6ac]/10 hover:bg-[#4db6ac]/20 border border-[#4db6ac]/25 text-[#4db6ac] rounded text-xs cursor-pointer font-mono font-semibold"
+                        className="px-2.5 py-1 bg-[#4db6ac]/10 hover:bg-[#4db6ac]/20 border border-[#4db6ac]/30 text-[#4db6ac] rounded-md text-xs cursor-pointer font-mono font-semibold transition-colors whitespace-nowrap shrink-0"
                       >
                         +1.0x
                       </button>
@@ -1633,7 +1703,7 @@ export default function App() {
                           const orig = getOriginalBaseRarity(selectedBiome.id);
                           handleUpdateCustomBiomeBaseRarity(selectedBiome.id, selectedBiome.baseRarity + orig * 0.5, "multiply", 1.5);
                         }} 
-                        className="px-1.5 py-0.5 bg-[#4db6ac]/10 hover:bg-[#4db6ac]/20 border border-[#4db6ac]/25 text-[#4db6ac] rounded text-xs cursor-pointer font-mono font-semibold"
+                        className="px-2.5 py-1 bg-[#4db6ac]/10 hover:bg-[#4db6ac]/20 border border-[#4db6ac]/30 text-[#4db6ac] rounded-md text-xs cursor-pointer font-mono font-semibold transition-colors whitespace-nowrap shrink-0"
                       >
                         +0.5x
                       </button>
@@ -1642,7 +1712,7 @@ export default function App() {
                           const orig = getOriginalBaseRarity(selectedBiome.id);
                           handleUpdateCustomBiomeBaseRarity(selectedBiome.id, selectedBiome.baseRarity - orig * 0.25, "multiply", 0.75);
                         }} 
-                        className="px-1.5 py-0.5 bg-[#101a18] border border-[#1b3e39] hover:bg-[#1a2e2b] text-white rounded text-xs cursor-pointer font-mono font-semibold"
+                        className="px-2.5 py-1 bg-[#101a18] border border-[#1f4741] hover:bg-[#1a2e2b] text-white rounded-md text-xs cursor-pointer font-mono font-semibold transition-colors whitespace-nowrap shrink-0"
                       >
                         -0.25x
                       </button>
@@ -1651,7 +1721,7 @@ export default function App() {
                           const orig = getOriginalBaseRarity(selectedBiome.id);
                           handleUpdateCustomBiomeBaseRarity(selectedBiome.id, selectedBiome.baseRarity - orig * 0.5, "multiply", 0.5);
                         }} 
-                        className="px-1.5 py-0.5 bg-[#101a18] border border-[#1b3e39] hover:bg-[#1a2e2b] text-white rounded text-xs cursor-pointer font-mono font-semibold"
+                        className="px-2.5 py-1 bg-[#101a18] border border-[#1f4741] hover:bg-[#1a2e2b] text-white rounded-md text-xs cursor-pointer font-mono font-semibold transition-colors whitespace-nowrap shrink-0"
                       >
                         -0.5x
                       </button>
@@ -1660,7 +1730,7 @@ export default function App() {
                           const orig = getOriginalBaseRarity(selectedBiome.id);
                           handleUpdateCustomBiomeBaseRarity(selectedBiome.id, selectedBiome.baseRarity + orig * 2.0, "multiply", 3.0);
                         }} 
-                        className="px-1.5 py-0.5 bg-[#4db6ac]/15 hover:bg-[#4db6ac]/25 border border-[#4db6ac]/30 text-[#4db6ac] rounded text-xs cursor-pointer font-mono font-semibold"
+                        className="px-2.5 py-1 bg-[#4db6ac]/15 hover:bg-[#4db6ac]/25 border border-[#4db6ac]/35 text-[#4db6ac] rounded-md text-xs cursor-pointer font-mono font-semibold transition-colors whitespace-nowrap shrink-0"
                       >
                         +2.0x
                       </button>
@@ -1669,7 +1739,7 @@ export default function App() {
                           const orig = getOriginalBaseRarity(selectedBiome.id);
                           handleUpdateCustomBiomeBaseRarity(selectedBiome.id, selectedBiome.baseRarity - orig * 0.75, "multiply", 0.25);
                         }} 
-                        className="px-1.5 py-0.5 bg-[#101a18] border border-[#1b3e39] hover:bg-[#1a2e2b] text-white rounded text-xs cursor-pointer font-mono font-semibold"
+                        className="px-2.5 py-1 bg-[#101a18] border border-[#1f4741] hover:bg-[#1a2e2b] text-white rounded-md text-xs cursor-pointer font-mono font-semibold transition-colors whitespace-nowrap shrink-0"
                       >
                         -0.75x
                       </button>
@@ -1677,7 +1747,7 @@ export default function App() {
                   </div>
 
                   {/* Compact, Non-Glowing, Non-Overlapping Sliders Grid */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 min-[520px]:grid-cols-2 gap-2 sm:gap-2.5">
                     {([
                       { key: "temp", name: "Temperature", colorClass: "text-[#ff8a65]" },
                       { key: "hum", name: "Humidity / Veg", colorClass: "text-[#4db6ac]" },
@@ -1688,23 +1758,23 @@ export default function App() {
                     ] as const).map(dim => {
                       const range = activePoint[dim.key];
                       return (
-                        <div key={dim.key} className="bg-[#0d0909] border border-[#1f1313] p-2 rounded-lg font-mono flex flex-col gap-1 min-w-0">
-                          {/* Parameter Header: Name and range range display */}
-                          <div className="flex items-center justify-between gap-1 flex-wrap">
-                            <span className={`text-xs font-bold uppercase tracking-tight truncate ${dim.colorClass}`}>{dim.name}</span>
-                            <span className="text-xs text-[#8c8779] whitespace-nowrap">
+                        <div key={dim.key} className="bg-[#0e0909] border border-[#221414] p-2.5 sm:p-3 rounded-xl font-mono flex flex-col gap-1 sm:gap-1.5 min-w-0">
+                          {/* Parameter Header: Name and range display */}
+                          <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                            <span className={`text-[13px] font-bold uppercase tracking-tight truncate ${dim.colorClass}`}>{dim.name}</span>
+                            <span className="text-xs text-[#9b9485] whitespace-nowrap">
                               [{range.min.toFixed(2)} to {range.max.toFixed(2)}]
                             </span>
                           </div>
 
-                          <div className="flex flex-col gap-1 text-xs">
+                          <div className="flex flex-col gap-1.5 text-[13px]">
                             {/* Min bound */}
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span className="text-xs text-[#8c8779] font-bold w-8 shrink-0">Min:</span>
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="text-xs text-[#9b9485] font-bold w-8 sm:w-9 shrink-0">Min:</span>
                               <PreciseNumberInput
                                 value={range.min}
                                 onChange={(val) => handlePointRangeChange(selectedBiomeId, selectedPointIndex, dim.key, "min", val)}
-                                className="w-14 bg-[#050303] border border-[#3e1b16] rounded px-1 py-0.5 text-white text-center text-xs shrink-0 font-mono focus:border-[#ff7043] focus:outline-none"
+                                className="w-14 sm:w-16 bg-[#060404] border border-[#421d17] rounded-md px-1.5 py-1 text-white text-center text-[13px] shrink-0 font-mono focus:border-[#ff7043] focus:outline-none"
                               />
                               <input
                                 type="range"
@@ -1713,16 +1783,16 @@ export default function App() {
                                 step="0.05"
                                 value={range.min}
                                 onChange={(e) => handlePointRangeChange(selectedBiomeId, selectedPointIndex, dim.key, "min", parseFloat(e.target.value))}
-                                className="flex-1 min-w-0"
+                                className="flex-1 min-w-0 w-full"
                               />
                             </div>
                             {/* Max bound */}
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span className="text-xs text-[#8c8779] font-bold w-8 shrink-0">Max:</span>
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="text-xs text-[#9b9485] font-bold w-8 sm:w-9 shrink-0">Max:</span>
                               <PreciseNumberInput
                                 value={range.max}
                                 onChange={(val) => handlePointRangeChange(selectedBiomeId, selectedPointIndex, dim.key, "max", val)}
-                                className="w-14 bg-[#050303] border border-[#3e1b16] rounded px-1 py-0.5 text-white text-center text-xs shrink-0 font-mono focus:border-[#ff7043] focus:outline-none"
+                                className="w-14 sm:w-16 bg-[#060404] border border-[#421d17] rounded-md px-1.5 py-1 text-white text-center text-[13px] shrink-0 font-mono focus:border-[#ff7043] focus:outline-none"
                               />
                               <input
                                 type="range"
@@ -1731,7 +1801,7 @@ export default function App() {
                                 step="0.05"
                                 value={range.max}
                                 onChange={(e) => handlePointRangeChange(selectedBiomeId, selectedPointIndex, dim.key, "max", parseFloat(e.target.value))}
-                                className="flex-1 min-w-0"
+                                className="flex-1 min-w-0 w-full"
                               />
                             </div>
                           </div>
@@ -1741,24 +1811,24 @@ export default function App() {
                   </div>
 
                   {/* Collapsible Utility Panels: Climate Presets & MCreator Exporter */}
-                  <div className="flex flex-col gap-2 mt-0.5">
+                  <div className="flex flex-col gap-2.5 mt-0.5 min-w-0">
                     {/* Presets Accordion */}
-                    <div className="bg-[#110c0c] border border-[#221313] rounded-lg overflow-hidden">
+                    <div className="bg-[#110c0c] border border-[#261616] rounded-xl overflow-hidden min-w-0">
                       <button
                         type="button"
                         onClick={() => setShowClimatePresets(prev => !prev)}
-                        className="w-full px-3 py-1.5 flex items-center justify-between text-left hover:bg-[#170f0e] transition cursor-pointer"
+                        className="w-full px-3 sm:px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-[#19100f] transition-colors cursor-pointer min-w-0"
                       >
-                        <span className="text-xs font-mono text-[#ff7043] font-bold uppercase tracking-wider flex items-center gap-1.5">
-                          <Sparkles className="h-3.5 w-3.5 text-[#ff7043]" />
-                          Quick Climate Presets (Applies to all 6 sliders)
+                        <span className="text-xs sm:text-[13px] font-mono text-[#ff7043] font-bold uppercase tracking-wider flex items-center gap-2 min-w-0 flex-1">
+                          <Sparkles className="h-4 w-4 text-[#ff7043] shrink-0" />
+                          <span className="truncate">Quick Climate Presets (Applies to all 6 sliders)</span>
                         </span>
-                        <ChevronDown className={`w-3.5 h-3.5 text-[#ff7043] transition-transform ${showClimatePresets ? "rotate-180" : ""}`} />
+                        <ChevronDown className={`w-4 h-4 text-[#ff7043] shrink-0 transition-transform ${showClimatePresets ? "rotate-180" : ""}`} />
                       </button>
 
                       {showClimatePresets && (
-                        <div className="p-2.5 pt-0 border-t border-[#1f1313] mt-1.5">
-                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        <div className="p-3 pt-2.5 border-t border-[#221414]">
+                          <div className="grid grid-cols-1 min-[400px]:grid-cols-2 sm:grid-cols-3 gap-2.5">
                             {[
                               { name: "Plains-like", desc: "Flat, temperate, moderately dry", tag: "Plains", values: { temp: { min: -0.15, max: 0.15 }, hum: { min: -0.1, max: 0.1 }, cont: { min: 0.1, max: 0.4 }, eros: { min: 0.2, max: 0.6 }, weird: { min: -0.2, max: 0.2 }, depth: { min: 0.0, max: 0.2 } } },
                               { name: "Mountain Peaks", desc: "Cold, dry, rugged slopes", tag: "Peaks", values: { temp: { min: -0.5, max: 0.0 }, hum: { min: -0.3, max: 0.3 }, cont: { min: 0.55, max: 1.0 }, eros: { min: -0.8, max: -0.4 }, weird: { min: 0.3, max: 0.8 }, depth: { min: 0.5, max: 1.5 } } },
@@ -1771,14 +1841,14 @@ export default function App() {
                                 key={preset.name}
                                 type="button"
                                 onClick={() => handleApplyClimateTemplate(preset.values)}
-                                className="px-2 py-1.5 bg-[#0d0909] border border-[#221313] hover:border-[#ff7043] hover:bg-[#110c0c] rounded text-xs text-[#a4a090] text-left cursor-pointer transition flex flex-col gap-0.5"
+                                className="px-3 py-2 bg-[#0d0909] border border-[#261616] hover:border-[#ff7043] hover:bg-[#150d0c] rounded-lg text-[13px] text-[#b4ae9e] text-left cursor-pointer transition-colors flex flex-col gap-1 min-w-0"
                                 title={preset.desc}
                               >
-                                <span className="font-bold text-white flex items-center justify-between">
-                                  <span>{preset.name}</span>
-                                  <span className="text-[10px] font-mono text-[#ff7043] bg-[#221010] px-1 rounded">{preset.tag}</span>
+                                <span className="font-bold text-white flex items-center justify-between gap-1.5 min-w-0">
+                                  <span className="truncate">{preset.name}</span>
+                                  <span className="text-xs font-mono text-[#ff8a65] shrink-0">{preset.tag}</span>
                                 </span>
-                                <span className="text-[10px] text-[#70685c] leading-tight truncate">{preset.desc}</span>
+                                <span className="text-xs text-[#8c8476] leading-tight truncate">{preset.desc}</span>
                               </button>
                             ))}
                           </div>
@@ -1787,23 +1857,23 @@ export default function App() {
                     </div>
 
                     {/* Exporter Accordion */}
-                    <div className="bg-[#110c0c] border border-[#221313] rounded-lg overflow-hidden">
+                    <div className="bg-[#110c0c] border border-[#261616] rounded-xl overflow-hidden min-w-0">
                       <button
                         type="button"
                         onClick={() => setShowExporter(prev => !prev)}
-                        className="w-full px-3 py-1.5 flex items-center justify-between text-left hover:bg-[#170f0e] transition cursor-pointer"
+                        className="w-full px-3 sm:px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-[#19100f] transition-colors cursor-pointer min-w-0"
                       >
-                        <span className="text-xs font-mono text-[#ff7043] font-bold uppercase tracking-wider flex items-center gap-1.5">
-                          <Terminal className="h-3.5 w-3.5 text-[#ff7043]" />
-                          MCreator Parameter Exporter
+                        <span className="text-xs sm:text-[13px] font-mono text-[#ff7043] font-bold uppercase tracking-wider flex items-center gap-2 min-w-0 flex-1">
+                          <Terminal className="h-4 w-4 text-[#ff7043] shrink-0" />
+                          <span className="truncate">MCreator Parameter Exporter</span>
                         </span>
-                        <ChevronDown className={`w-3.5 h-3.5 text-[#ff7043] transition-transform ${showExporter ? "rotate-180" : ""}`} />
+                        <ChevronDown className={`w-4 h-4 text-[#ff7043] shrink-0 transition-transform ${showExporter ? "rotate-180" : ""}`} />
                       </button>
 
                       {showExporter && (
-                        <div className="p-2.5 pt-0 border-t border-[#1f1313] mt-1.5">
-                          <div className="flex items-center justify-between mb-2 gap-2">
-                            <p className="text-[10px] text-[#8c8779] leading-relaxed">
+                        <div className="p-3 pt-2.5 border-t border-[#221414]">
+                          <div className="flex flex-wrap items-center justify-between mb-2.5 gap-2">
+                            <p className="text-xs text-[#9b9485] leading-relaxed">
                               Click values below to copy for MCreator min/max fields:
                             </p>
                             <button
@@ -1821,14 +1891,14 @@ export default function App() {
                                 setCopiedField("json");
                                 setTimeout(() => setCopiedField(null), 1500);
                               }}
-                              className="text-xs bg-[#ff7043]/10 hover:bg-[#ff7043]/20 text-[#ff7043] border border-[#ff7043]/30 px-2 py-0.5 rounded font-mono font-semibold flex items-center gap-1 cursor-pointer transition shrink-0"
+                              className="text-[13px] bg-[#ff7043]/15 hover:bg-[#ff7043]/25 text-[#ff8a65] border border-[#ff7043]/35 px-3 py-1.5 rounded-lg font-mono font-semibold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 whitespace-nowrap"
                             >
-                              <FileText className="h-3 w-3" />
+                              <FileText className="h-3.5 w-3.5" />
                               {copiedField === "json" ? "Copied!" : "Copy All JSON"}
                             </button>
                           </div>
 
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[13px] font-mono">
                             {[
                               { label: "Temperature", min: activePoint.temp.min, max: activePoint.temp.max, key: "temp" },
                               { label: "Humidity / Veg", min: activePoint.hum.min, max: activePoint.hum.max, key: "hum" },
@@ -1837,9 +1907,9 @@ export default function App() {
                               { label: "Weirdness", min: activePoint.weird.min, max: activePoint.weird.max, key: "weird" },
                               { label: "Depth", min: activePoint.depth.min, max: activePoint.depth.max, key: "depth" }
                             ].map(field => (
-                              <div key={field.label} className="bg-[#050303] border border-[#1f1212] p-1.5 rounded flex flex-col gap-1 justify-between">
-                                <span className="text-[#a4a090] text-xs font-bold">{field.label}:</span>
-                                <div className="flex items-center gap-1.5 justify-between">
+                              <div key={field.label} className="bg-[#060404] border border-[#221414] p-2 rounded-lg flex flex-col gap-1.5 justify-between min-w-0">
+                                <span className="text-[#b4ae9e] text-xs font-bold">{field.label}:</span>
+                                <div className="flex items-center gap-2 justify-between min-w-0">
                                   <button
                                     type="button"
                                     onClick={() => {
@@ -1847,7 +1917,7 @@ export default function App() {
                                       setCopiedField(`${field.key}-min`);
                                       setTimeout(() => setCopiedField(null), 1000);
                                     }}
-                                    className="flex-1 px-1.5 py-0.5 bg-[#100b0b] border border-[#ff7043]/20 hover:border-[#ff7043]/50 text-white rounded text-center text-xs transition cursor-pointer font-bold truncate"
+                                    className="flex-1 min-w-0 px-2 py-1 bg-[#120b0b] border border-[#ff7043]/25 hover:border-[#ff7043]/60 text-white rounded-md text-center text-xs transition-colors cursor-pointer font-bold truncate"
                                   >
                                     {copiedField === `${field.key}-min` ? "Copied!" : `Min: ${field.min.toFixed(4)}`}
                                   </button>
@@ -1858,7 +1928,7 @@ export default function App() {
                                       setCopiedField(`${field.key}-max`);
                                       setTimeout(() => setCopiedField(null), 1000);
                                     }}
-                                    className="flex-1 px-1.5 py-0.5 bg-[#100b0b] border border-[#ff7043]/20 hover:border-[#ff7043]/50 text-white rounded text-center text-xs transition cursor-pointer font-bold truncate"
+                                    className="flex-1 min-w-0 px-2 py-1 bg-[#120b0b] border border-[#ff7043]/25 hover:border-[#ff7043]/60 text-white rounded-md text-center text-xs transition-colors cursor-pointer font-bold truncate"
                                   >
                                     {copiedField === `${field.key}-max` ? "Copied!" : `Max: ${field.max.toFixed(4)}`}
                                   </button>
@@ -1881,62 +1951,57 @@ export default function App() {
         </section>
 
         {/* RIGHT COLUMN: VISUAL MAP & MATCHING RESULTS (5 COLS) */}
-        <section className="lg:col-span-5 flex flex-col gap-2.5 h-full lg:overflow-y-auto pr-0 lg:pr-1 pb-4">
+        <section className={`lg:col-span-5 min-w-0 w-full flex-col gap-2.5 sm:gap-3 h-full lg:overflow-y-auto pr-0 lg:pr-1.5 pb-2 sm:pb-4 ${mobileTab === "map" ? "flex" : "hidden lg:flex"}`}>
           
           {/* 2D PROJECTION CANVAS */}
-          <div className="bg-[#0c0808] border border-[#1c1212] rounded-xl p-2.5 sm:p-3 flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold tracking-wider uppercase text-white flex items-center gap-1.5">
-                <MapIcon className="h-4 w-4 text-[#ff7043]" />
-                Interactive Visual Map
+          <div className="bg-[#0c0808] border border-[#221414] rounded-xl p-2.5 sm:p-4 flex flex-col gap-2.5 shadow-[inset_0_1px_0_0_rgba(255,138,101,0.04)] min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+              <h2 className="text-sm sm:text-[15px] font-bold tracking-wider uppercase text-white flex items-center gap-2 min-w-0">
+                <MapIcon className="h-4 w-4 text-[#ff7043] shrink-0" />
+                <span className="truncate">Interactive Visual Map</span>
               </h2>
-              <div className="flex bg-[#110c0c] p-0.5 rounded border border-[#221313] text-xs">
+              <div className="flex bg-[#110c0c] p-1 rounded-lg border border-[#261616] text-[13px] shrink-0 max-w-full">
                 <button
                   onClick={() => setMapMode("slice")}
-                  className={`px-2 py-0.5 text-center text-xs font-mono rounded font-medium transition cursor-pointer ${mapMode === "slice" ? "bg-[#ff7043] text-[#080808] font-bold" : "text-[#8c8779] hover:text-white"}`}
+                  className={`px-2.5 sm:px-3 py-1 text-center text-[13px] font-mono rounded-md font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${mapMode === "slice" ? "bg-[#ff7043] text-[#080808] font-bold" : "text-[#9b9485] hover:text-white"}`}
                 >
                   6D Slice
                 </button>
                 <button
                   onClick={() => setMapMode("chunkbase")}
-                  className={`px-2 py-0.5 text-center text-xs font-mono rounded font-medium transition cursor-pointer flex items-center gap-1 ${mapMode === "chunkbase" ? "bg-[#ff7043] text-[#080808] font-bold" : "text-[#8c8779] hover:text-white"}`}
+                  className={`px-2.5 sm:px-3 py-1 text-center text-[13px] font-mono rounded-md font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${mapMode === "chunkbase" ? "bg-[#ff7043] text-[#080808] font-bold" : "text-[#9b9485] hover:text-white"}`}
                 >
-                  <Globe className="h-3 w-3" />
+                  <Globe className="h-3.5 w-3.5 shrink-0" />
                   World
                 </button>
               </div>
             </div>
 
             {/* SEED & ALGORITHM COMPACT GRID */}
-            {/* CRITICAL THEME & LAYOUT REMINDER: 
-                NEVER ALLOW BUTTONS TO OVERFLOW OR OVERLAP CONTAINER BORDERS!
-                Always enforce min-w-0 on grid cells, min-w-0 w-0 flex-1 on text inputs,
-                and shrink-0 whitespace-nowrap on action buttons. 
-            */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[13px] min-w-0">
               {/* Seed */}
-              <div className="bg-[#110c0c] border border-[#221313] p-1.5 rounded-lg flex flex-col justify-between gap-1 min-w-0 overflow-hidden">
-                <div className="flex items-center justify-between font-mono min-w-0">
+              <div className="bg-[#110c0c] border border-[#261616] p-2.5 rounded-xl flex flex-col justify-between gap-1.5 min-w-0 overflow-hidden">
+                <div className="flex items-center justify-between font-mono min-w-0 gap-1">
                   <label className="text-xs text-[#ff7043] font-bold uppercase tracking-wider block truncate">
                     Seed
                   </label>
                   {seedInput.trim() !== simulationSeed.toString() && (
-                    <span className="text-[10px] text-[#8c8779] shrink-0" title="Hashed signed 32-bit seed">
+                    <span className="text-xs text-[#9b9485] shrink-0" title="Hashed signed 32-bit seed">
                       #{simulationSeed}
                     </span>
                   )}
                 </div>
-                <div className="flex items-center gap-1.5 min-w-0 w-full">
+                <div className="flex items-center gap-2 min-w-0 w-full">
                   <input
                     type="text"
                     value={seedInput}
                     onChange={(e) => setSeedInput(e.target.value)}
                     placeholder="e.g. 42"
-                    className="min-w-0 flex-1 w-0 bg-[#050303] border border-[#421b16] rounded px-2 py-0.5 text-white text-xs font-mono focus:border-[#ff7043] focus:outline-none placeholder-[#4a2e2a]"
+                    className="min-w-0 flex-1 w-0 bg-[#060404] border border-[#421d17] rounded-lg px-2.5 py-1.5 text-white text-[13px] font-mono focus:border-[#ff7043] focus:outline-none placeholder-[#593833]"
                   />
                   <button
                     onClick={() => setSeedInput((Math.floor(Math.random() * 999999999) + 1).toString())}
-                    className="px-2 py-0.5 bg-[#1a0f0e] border border-[#521c16] text-[#ff7043] rounded text-xs hover:border-[#ff7043]/50 transition font-mono cursor-pointer shrink-0 font-bold whitespace-nowrap"
+                    className="px-3 py-1.5 bg-[#1a0f0e] hover:bg-[#261513] border border-[#521c16] text-[#ff8a65] rounded-lg text-[13px] hover:border-[#ff7043]/70 transition-colors font-mono cursor-pointer shrink-0 font-bold whitespace-nowrap"
                   >
                     Random
                   </button>
@@ -1944,20 +2009,20 @@ export default function App() {
               </div>
 
               {/* Algorithm */}
-              <div className="bg-[#110c0c] border border-[#221313] p-1.5 rounded-lg flex flex-col justify-between gap-1 min-w-0 overflow-hidden">
-                <div className="flex items-center justify-between font-mono min-w-0">
+              <div className="bg-[#110c0c] border border-[#261616] p-2.5 rounded-xl flex flex-col justify-between gap-1.5 min-w-0 overflow-hidden">
+                <div className="flex items-center justify-between font-mono min-w-0 gap-1">
                   <label className="text-xs text-[#ff7043] font-bold uppercase tracking-wider block truncate">
                     Matching Rule
                   </label>
-                  <span className="text-[10px] text-[#70685c] truncate">
+                  <span className="text-xs text-[#8c8476] truncate">
                     {matchingAlgorithm === "clamped" ? "Nearest Boundary" : "Euclidean"}
                   </span>
                 </div>
-                <div className="flex bg-[#050303] p-0.5 rounded border border-[#221313] text-xs font-mono min-w-0">
+                <div className="flex bg-[#060404] p-1 rounded-lg border border-[#221414] text-[13px] font-mono min-w-0">
                   <button
                     type="button"
                     onClick={() => setMatchingAlgorithm("clamped")}
-                    className={`flex-1 px-1.5 py-0.5 text-center text-xs rounded font-bold transition cursor-pointer truncate ${matchingAlgorithm === "clamped" ? "bg-[#ff7043] text-[#080808]" : "text-[#8c8779] hover:text-white"}`}
+                    className={`flex-1 min-w-0 px-2 py-1 text-center text-[13px] rounded-md font-bold transition-colors cursor-pointer truncate ${matchingAlgorithm === "clamped" ? "bg-[#ff7043] text-[#080808]" : "text-[#9b9485] hover:text-white"}`}
                     title="Accurate multi-axis range-clamped coordinate matching (with midpoint distance tie-breaker)"
                   >
                     Clamped (Real)
@@ -1965,7 +2030,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setMatchingAlgorithm("midpoint")}
-                    className={`flex-1 px-1.5 py-0.5 text-center text-xs rounded font-bold transition cursor-pointer truncate ${matchingAlgorithm === "midpoint" ? "bg-[#ff7043] text-[#080808]" : "text-[#8c8779] hover:text-white"}`}
+                    className={`flex-1 min-w-0 px-2 py-1 text-center text-[13px] rounded-md font-bold transition-colors cursor-pointer truncate ${matchingAlgorithm === "midpoint" ? "bg-[#ff7043] text-[#080808]" : "text-[#9b9485] hover:text-white"}`}
                     title="Straight-line distance approximation to range midpoint targets"
                   >
                     Midpoint
@@ -1975,71 +2040,68 @@ export default function App() {
             </div>
 
             {mapMode === "slice" ? (
-              <div className="grid grid-cols-2 gap-2 text-xs font-mono">
-                <div>
-                  <label className="text-xs text-[#ff7043] font-bold uppercase tracking-wider block mb-0.5">X-Axis</label>
-                  {/* THEME REMINDER: Dropdown styled with dark background and ember border */}
-                  <div className="relative">
-                    <select 
-                      value={xAxisDim} 
-                      onChange={(e) => setXAxisDim(e.target.value)}
-                      className="w-full appearance-none bg-[#0a0505] hover:bg-[#120a0a] border border-[#521c16] hover:border-[#ff7043]/60 focus:border-[#ff7043] focus:ring-1 focus:ring-[#ff7043] rounded-lg pl-2.5 pr-7 py-1 text-[#ffab91] text-xs font-mono cursor-pointer transition-colors shadow-sm focus:outline-none"
-                    >
-                      <option value="temp" className="bg-[#0c0808] text-[#e0d8cf]">Temperature</option>
-                      <option value="hum" className="bg-[#0c0808] text-[#e0d8cf]">Humidity</option>
-                      <option value="cont" className="bg-[#0c0808] text-[#e0d8cf]">Continentalness</option>
-                      <option value="eros" className="bg-[#0c0808] text-[#e0d8cf]">Erosion</option>
-                      <option value="weird" className="bg-[#0c0808] text-[#e0d8cf]">Weirdness</option>
-                      <option value="depth" className="bg-[#0c0808] text-[#e0d8cf]">Depth</option>
-                    </select>
-                    <ChevronDown className="w-3.5 h-3.5 text-[#ff7043] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  </div>
+              <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2.5 text-[13px] font-mono min-w-0">
+                <div className="min-w-0">
+                  <label className="text-xs text-[#ff7043] font-bold uppercase tracking-wider block mb-1">X-Axis</label>
+                  <EmberSelect
+                    ariaLabel="X-Axis"
+                    value={xAxisDim}
+                    onChange={setXAxisDim}
+                    buttonClassName="text-[13px]"
+                    options={[
+                      { value: "temp", label: "Temperature" },
+                      { value: "hum", label: "Humidity" },
+                      { value: "cont", label: "Continentalness" },
+                      { value: "eros", label: "Erosion" },
+                      { value: "weird", label: "Weirdness" },
+                      { value: "depth", label: "Depth" },
+                    ]}
+                  />
                 </div>
-                <div>
-                  <label className="text-xs text-[#ff7043] font-bold uppercase tracking-wider block mb-0.5">Y-Axis</label>
-                  <div className="relative">
-                    <select 
-                      value={yAxisDim} 
-                      onChange={(e) => setYAxisDim(e.target.value)}
-                      className="w-full appearance-none bg-[#0a0505] hover:bg-[#120a0a] border border-[#521c16] hover:border-[#ff7043]/60 focus:border-[#ff7043] focus:ring-1 focus:ring-[#ff7043] rounded-lg pl-2.5 pr-7 py-1 text-[#ffab91] text-xs font-mono cursor-pointer transition-colors shadow-sm focus:outline-none"
-                    >
-                      <option value="temp" className="bg-[#0c0808] text-[#e0d8cf]">Temperature</option>
-                      <option value="hum" className="bg-[#0c0808] text-[#e0d8cf]">Humidity</option>
-                      <option value="cont" className="bg-[#0c0808] text-[#e0d8cf]">Continentalness</option>
-                      <option value="eros" className="bg-[#0c0808] text-[#e0d8cf]">Erosion</option>
-                      <option value="weird" className="bg-[#0c0808] text-[#e0d8cf]">Weirdness</option>
-                      <option value="depth" className="bg-[#0c0808] text-[#e0d8cf]">Depth</option>
-                    </select>
-                    <ChevronDown className="w-3.5 h-3.5 text-[#ff7043] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  </div>
+                <div className="min-w-0">
+                  <label className="text-xs text-[#ff7043] font-bold uppercase tracking-wider block mb-1">Y-Axis</label>
+                  <EmberSelect
+                    ariaLabel="Y-Axis"
+                    value={yAxisDim}
+                    onChange={setYAxisDim}
+                    buttonClassName="text-[13px]"
+                    options={[
+                      { value: "temp", label: "Temperature" },
+                      { value: "hum", label: "Humidity" },
+                      { value: "cont", label: "Continentalness" },
+                      { value: "eros", label: "Erosion" },
+                      { value: "weird", label: "Weirdness" },
+                      { value: "depth", label: "Depth" },
+                    ]}
+                  />
                 </div>
               </div>
             ) : (
-              <div className="flex flex-col gap-1.5 bg-[#110c0c] border border-[#221313] p-2 rounded-lg text-xs font-mono">
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="text-xs text-[#ff7043] block mb-0.5 font-bold">Center X</label>
+              <div className="flex flex-col gap-2 bg-[#110c0c] border border-[#261616] p-2.5 rounded-xl text-[13px] font-mono min-w-0">
+                <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5 min-w-0">
+                  <div className="min-w-0">
+                    <label className="text-xs text-[#ff7043] block mb-1 font-bold">Center X</label>
                     <input
                       type="number"
                       value={chunkbaseX}
                       onChange={(e) => setChunkbaseX(parseInt(e.target.value) || 0)}
-                      className="w-full bg-[#050303] border border-[#421b16] rounded px-2 py-0.5 text-white text-xs font-mono focus:border-[#ff7043] focus:outline-none"
+                      className="w-full min-w-0 bg-[#060404] border border-[#421d17] rounded-lg px-2.5 py-1.5 text-white text-[13px] font-mono focus:border-[#ff7043] focus:outline-none"
                     />
                   </div>
-                  <div>
-                    <label className="text-xs text-[#ff7043] block mb-0.5 font-bold">Center Z</label>
+                  <div className="min-w-0">
+                    <label className="text-xs text-[#ff7043] block mb-1 font-bold">Center Z</label>
                     <input
                       type="number"
                       value={chunkbaseZ}
                       onChange={(e) => setChunkbaseZ(parseInt(e.target.value) || 0)}
-                      className="w-full bg-[#050303] border border-[#421b16] rounded px-2 py-0.5 text-white text-xs font-mono focus:border-[#ff7043] focus:outline-none"
+                      className="w-full min-w-0 bg-[#060404] border border-[#421d17] rounded-lg px-2.5 py-1.5 text-white text-[13px] font-mono focus:border-[#ff7043] focus:outline-none"
                     />
                   </div>
                 </div>
                 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#1f1313] text-xs">
-                  <div className="flex gap-3">
-                    <label className="flex items-center gap-1.5 cursor-pointer select-none text-xs text-[#a4a090] hover:text-white transition">
+                <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-[#221414] text-[13px] min-w-0">
+                  <div className="flex flex-wrap gap-4">
+                    <label className="flex items-center gap-2 cursor-pointer select-none text-[13px] text-[#b4ae9e] hover:text-white transition-colors">
                       <input
                         type="checkbox"
                         checked={showOceans}
@@ -2047,7 +2109,7 @@ export default function App() {
                       />
                       <span>Oceans</span>
                     </label>
-                    <label className="flex items-center gap-1.5 cursor-pointer select-none text-xs text-[#a4a090] hover:text-white transition">
+                    <label className="flex items-center gap-2 cursor-pointer select-none text-[13px] text-[#b4ae9e] hover:text-white transition-colors">
                       <input
                         type="checkbox"
                         checked={showRivers}
@@ -2057,44 +2119,43 @@ export default function App() {
                     </label>
                   </div>
 
-                  
-                  {/* THEME REMINDER: Dropdowns must use #0a0505 background with #521c16 borders */}
-                  <div className="relative">
-                    <select
-                      value={chunkbaseZoom}
-                      onChange={(e) => setChunkbaseZoom(parseInt(e.target.value))}
-                      className="appearance-none bg-[#0a0505] hover:bg-[#120a0a] border border-[#521c16] hover:border-[#ff7043]/60 focus:border-[#ff7043] focus:ring-1 focus:ring-[#ff7043] rounded-lg pl-2 pr-6 py-0.5 text-[#ff7043] text-xs font-mono cursor-pointer transition-colors shadow-sm focus:outline-none"
-                    >
-                      <option value={128} className="bg-[#0c0808] text-[#e0d8cf]">Zoom: 128 (Close)</option>
-                      <option value={512} className="bg-[#0c0808] text-[#e0d8cf]">Zoom: 512 (Normal)</option>
-                      <option value={1024} className="bg-[#0c0808] text-[#e0d8cf]">Zoom: 1024 (Wide)</option>
-                      <option value={2048} className="bg-[#0c0808] text-[#e0d8cf]">Zoom: 2048 (World)</option>
-                    </select>
-                    <ChevronDown className="w-3.5 h-3.5 text-[#ff7043] absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <div className="w-full min-[420px]:w-auto min-[420px]:min-w-[190px]">
+                    <EmberSelect
+                      ariaLabel="World Map Zoom"
+                      value={chunkbaseZoom.toString()}
+                      onChange={(val) => setChunkbaseZoom(parseInt(val, 10))}
+                      buttonClassName="py-1.5 text-[13px] text-[#ff8a65]"
+                      options={[
+                        { value: "128", label: "Zoom: 128 (Close)" },
+                        { value: "512", label: "Zoom: 512 (Normal)" },
+                        { value: "1024", label: "Zoom: 1024 (Wide)" },
+                        { value: "2048", label: "Zoom: 2048 (World)" },
+                      ]}
+                    />
                   </div>
                 </div>
               </div>
             )}
 
             {/* Canvas Frame */}
-            <div className="flex flex-col items-center justify-center bg-[#050303] rounded-xl border border-[#1f1313] p-1.5 relative select-none overflow-hidden">
+            <div className="flex flex-col items-center justify-center bg-[#050303] rounded-xl border border-[#221414] p-2.5 relative select-none overflow-hidden min-w-0 w-full">
               {mapMode === "chunkbase" ? (
                 <>
-                  <div className="absolute top-1 left-2 text-[10px] text-[#4d322f] font-mono pointer-events-none">
+                  <div className="absolute top-1.5 left-2.5 text-[11px] sm:text-xs text-[#8f6c66] font-mono pointer-events-none leading-tight">
                     X: {Math.round(chunkbaseX - chunkbaseZoom / 2)} <br />
                     Z: {Math.round(chunkbaseZ - chunkbaseZoom / 2)}
                   </div>
-                  <div className="absolute top-1 right-2 text-[10px] text-[#4d322f] font-mono text-right pointer-events-none">
+                  <div className="absolute top-1.5 right-2.5 text-[11px] sm:text-xs text-[#8f6c66] font-mono text-right pointer-events-none leading-tight">
                     X: {Math.round(chunkbaseX + chunkbaseZoom / 2)} <br />
                     Z: {Math.round(chunkbaseZ - chunkbaseZoom / 2)}
                   </div>
                 </>
               ) : (
                 <>
-                  <div className="absolute top-1 right-2 text-[10px] text-[#4d322f] font-mono">
+                  <div className="absolute top-1.5 right-2.5 text-[11px] sm:text-xs text-[#8f6c66] font-mono">
                     Y-Axis ({yAxisDim.toUpperCase()})
                   </div>
-                  <div className="absolute bottom-1 left-2 text-[10px] text-[#4d322f] font-mono">
+                  <div className="absolute bottom-1.5 left-2.5 text-[11px] sm:text-xs text-[#8f6c66] font-mono">
                     X-Axis ({xAxisDim.toUpperCase()})
                   </div>
                 </>
@@ -2108,130 +2169,132 @@ export default function App() {
                 onMouseMove={handleMouseMove}
                 onMouseUp={handleMouseUp}
                 onMouseLeave={handleMouseLeave}
-                className={`rounded-lg shadow-2xl w-full max-w-[340px] aspect-square border border-[#120808] transition select-none ${mapMode === "chunkbase" ? "cursor-grab active:cursor-grabbing" : "cursor-crosshair"}`}
+                className={`rounded-lg shadow-2xl w-full max-w-[280px] sm:max-w-[350px] h-auto aspect-square border border-[#1f1212] transition select-none ${mapMode === "chunkbase" ? "cursor-grab active:cursor-grabbing" : "cursor-crosshair"}`}
               />
 
               {mapMode === "chunkbase" && (
-                <div className="w-full flex items-center justify-between text-xs font-mono text-[#5c4a47] mt-1 px-1 max-w-[340px]">
-                  <span className="flex items-center gap-1">
-                    <Move className="h-3 w-3 text-[#ff7043]" />
+                <div className="w-full flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[#8c7975] mt-2 px-1 max-w-[280px] sm:max-w-[350px]">
+                  <span className="flex items-center gap-1.5">
+                    <Move className="h-3.5 w-3.5 text-[#ff7043] shrink-0" />
                     Drag to scroll
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <button onClick={() => { setChunkbaseX(0); setChunkbaseZ(0); }} className="px-1.5 py-0.5 bg-[#120808] border border-[#2d1715] hover:border-[#ff7043] rounded text-[#ff7043] cursor-pointer text-xs">Spawn (0,0)</button>
-                    <button onClick={() => setChunkbaseZoom(prev => Math.max(128, prev / 2))} className="p-0.5 bg-[#120808] border border-[#2d1715] hover:border-[#ff7043] rounded text-white cursor-pointer"><ZoomIn className="h-3 w-3" /></button>
-                    <button onClick={() => setChunkbaseZoom(prev => Math.min(4096, prev * 2))} className="p-0.5 bg-[#120808] border border-[#2d1715] hover:border-[#ff7043] rounded text-white cursor-pointer"><ZoomOut className="h-3 w-3" /></button>
+                    <button onClick={() => { setChunkbaseX(0); setChunkbaseZ(0); }} className="px-2.5 py-1 bg-[#140a0a] border border-[#3a1d19] hover:border-[#ff7043] rounded-md text-[#ff8a65] cursor-pointer text-xs font-semibold transition-colors whitespace-nowrap shrink-0">Spawn (0,0)</button>
+                    <button onClick={() => setChunkbaseZoom(prev => Math.max(128, prev / 2))} className="p-1.5 bg-[#140a0a] border border-[#3a1d19] hover:border-[#ff7043] rounded-md text-white cursor-pointer transition-colors" title="Zoom in"><ZoomIn className="h-3.5 w-3.5" /></button>
+                    <button onClick={() => setChunkbaseZoom(prev => Math.min(4096, prev * 2))} className="p-1.5 bg-[#140a0a] border border-[#3a1d19] hover:border-[#ff7043] rounded-md text-white cursor-pointer transition-colors" title="Zoom out"><ZoomOut className="h-3.5 w-3.5" /></button>
                   </span>
                 </div>
               )}
             </div>
 
             {/* Hover Tooltip / Inspect Details */}
-            <div className="bg-[#050303] border border-[#1c1212] rounded-xl p-2.5">
+            <div className="bg-[#060404] border border-[#221414] rounded-xl p-3 min-w-0">
               {hoveredCoords ? (
-                <div className="flex flex-col gap-1.5 font-mono">
-                  <div className="flex items-center justify-between border-b border-[#221313] pb-1">
-                    <span className="text-xs text-[#ff7043] font-bold">
+                <div className="flex flex-col gap-2 font-mono min-w-0">
+                  <div className="flex flex-wrap items-center justify-between border-b border-[#221313] pb-1.5 gap-2 min-w-0">
+                    <span className="text-[13px] text-[#ff7043] font-bold">
                       {mapMode === "chunkbase" ? `Block X: ${hoveredCoords.x}, Z: ${hoveredCoords.z}` : `Coords X: ${hoveredCoords.x}, Y: ${hoveredCoords.z}`}
                     </span>
-                    <div className="flex items-center gap-1.5 truncate">
-                      <span className="w-2 h-2 rounded-full inline-block animate-pulse shrink-0" style={{ backgroundColor: hoveredCoords.biomeColor || "#1e1e1e" }} />
-                      <span className="text-xs font-bold text-white uppercase truncate">{hoveredCoords.biomeName}</span>
+                    <div className="flex items-center gap-2 truncate min-w-0">
+                      <span className="w-2.5 h-2.5 rounded-full inline-block shrink-0" style={{ backgroundColor: hoveredCoords.biomeColor || "#1e1e1e" }} />
+                      <span className="text-[13px] font-bold text-white uppercase truncate">{hoveredCoords.biomeName}</span>
                     </div>
                   </div>
-                  <div className="grid grid-cols-6 gap-1 text-center text-xs">
-                    <div className="bg-[#0f0a0a] p-1 rounded border border-[#221313]">
-                      <span className="text-[10px] text-[#ff8a65] block font-bold">T</span>
+                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-center text-[13px]">
+                    <div className="bg-[#100a0a] p-1.5 rounded-lg border border-[#221313] min-w-0">
+                      <span className="text-xs text-[#ff8a65] block font-bold">T</span>
                       <span className="font-bold text-white">{hoveredCoords.t.toFixed(2)}</span>
                     </div>
-                    <div className="bg-[#0f0a0a] p-1 rounded border border-[#221313]">
-                      <span className="text-[10px] text-[#4db6ac] block font-bold">H</span>
+                    <div className="bg-[#100a0a] p-1.5 rounded-lg border border-[#221313] min-w-0">
+                      <span className="text-xs text-[#4db6ac] block font-bold">H</span>
                       <span className="font-bold text-white">{hoveredCoords.h.toFixed(2)}</span>
                     </div>
-                    <div className="bg-[#0f0a0a] p-1 rounded border border-[#221313]">
-                      <span className="text-[10px] text-[#9ccc65] block font-bold">C</span>
+                    <div className="bg-[#100a0a] p-1.5 rounded-lg border border-[#221313] min-w-0">
+                      <span className="text-xs text-[#9ccc65] block font-bold">C</span>
                       <span className="font-bold text-white">{hoveredCoords.c.toFixed(2)}</span>
                     </div>
-                    <div className="bg-[#0f0a0a] p-1 rounded border border-[#221313]">
-                      <span className="text-[10px] text-[#64b5f6] block font-bold">E</span>
+                    <div className="bg-[#100a0a] p-1.5 rounded-lg border border-[#221313] min-w-0">
+                      <span className="text-xs text-[#64b5f6] block font-bold">E</span>
                       <span className="font-bold text-white">{hoveredCoords.e.toFixed(2)}</span>
                     </div>
-                    <div className="bg-[#0f0a0a] p-1 rounded border border-[#221313]">
-                      <span className="text-[10px] text-[#ba68c8] block font-bold">W</span>
+                    <div className="bg-[#100a0a] p-1.5 rounded-lg border border-[#221313] min-w-0">
+                      <span className="text-xs text-[#ba68c8] block font-bold">W</span>
                       <span className="font-bold text-white">{hoveredCoords.w.toFixed(2)}</span>
                     </div>
-                    <div className="bg-[#0f0a0a] p-1 rounded border border-[#221313]">
-                      <span className="text-[10px] text-sky-400 block font-bold">D</span>
+                    <div className="bg-[#100a0a] p-1.5 rounded-lg border border-[#221313] min-w-0">
+                      <span className="text-xs text-sky-400 block font-bold">D</span>
                       <span className="font-bold text-white">{hoveredCoords.d.toFixed(2)}</span>
                     </div>
                   </div>
-                  <div className="flex items-center justify-between text-xs text-[#8c8779] border-t border-[#221313] pt-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-[#9b9485] border-t border-[#221313] pt-1.5">
                     <span>Similarity: <strong className="text-white">{hoveredCoords.similarity.toFixed(1)}%</strong></span>
                     <span>Distance Score: <strong className="text-white">{hoveredCoords.distance.toFixed(3)}</strong></span>
                   </div>
                 </div>
               ) : (
-                <div className="text-center text-xs text-[#70685c] italic py-1 font-mono">
-                  * Hover cursor or drag over map to analyze climate values
+                <div className="text-center text-[13px] text-[#8c8476] italic py-1.5 font-mono">
+                  Hover cursor or drag over map to analyze climate values
                 </div>
               )}
             </div>
           </div>
 
           {/* ACTIVE POINT CLIMATE QUERY RESULTS (6D DISTANCE MATCHING) */}
-          <div className="bg-[#0c0808] border border-[#1c1212] rounded-xl p-2.5 sm:p-3 flex flex-col gap-2">
-            <div>
-              <h3 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                <Activity className="h-4 w-4 text-[#ff7043]" />
-                Climate Diagnostics
+          <div className="bg-[#0c0808] border border-[#221414] rounded-xl p-3 sm:p-4 flex flex-col gap-2.5 shadow-[inset_0_1px_0_0_rgba(255,138,101,0.04)] min-w-0">
+            <div className="min-w-0">
+              <h3 className="text-sm sm:text-[15px] font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                <Activity className="h-4 w-4 text-[#ff7043] shrink-0" />
+                <span>Climate Diagnostics</span>
               </h3>
-              <p className="text-xs text-[#8c8779] mt-0.5">
+              <p className="text-xs sm:text-[13px] text-[#9b9485] mt-0.5">
                 Real-time 6D coordinate distance resolution across all biomes.
               </p>
             </div>
 
             {/* Best Match Hero Card */}
             {matchingResults.best && (
-              <div className="bg-[#120a08] border border-[#522019] p-2 rounded-xl flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 truncate">
-                  <div className="w-9 h-9 rounded-lg border border-white/20 shrink-0 flex items-center justify-center font-bold text-white shadow" style={{ backgroundColor: matchingResults.best.biome.color }}>
+              <div className="bg-[#120a08] border border-[#522019] p-3 rounded-xl flex flex-col min-[420px]:flex-row min-[420px]:items-center justify-between gap-2.5 sm:gap-3 min-w-0">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-lg border border-white/20 shrink-0 flex items-center justify-center font-bold text-white shadow" style={{ backgroundColor: matchingResults.best.biome.color }}>
                     <Sparkles className="h-4 w-4 text-white" />
                   </div>
-                  <div className="truncate">
-                    <span className="text-[10px] bg-[#521c15] text-[#ff7043] px-1.5 py-0.2 rounded font-bold uppercase tracking-wider font-mono">Best Match</span>
-                    <h4 className="text-sm font-extrabold text-white mt-0.5 font-mono truncate">{matchingResults.best.biome.name}</h4>
-                    <p className="text-xs text-[#8c8779] max-w-xs truncate">{matchingResults.best.biome.description}</p>
+                  <div className="min-w-0 flex-1">
+                    <span className="text-xs text-[#ff7043] font-bold uppercase tracking-wider font-mono block">Best Match</span>
+                    <h4 className="text-sm sm:text-[15px] font-extrabold text-white mt-0.5 font-mono truncate">{matchingResults.best.biome.name}</h4>
+                    <p className="text-xs sm:text-[13px] text-[#9b9485] truncate">{matchingResults.best.biome.description}</p>
                   </div>
                 </div>
-                <div className="text-right font-mono shrink-0">
-                  <span className="text-[10px] text-[#8c8779] block">Fit Accuracy</span>
-                  <span className="text-base font-black text-emerald-400 block">{matchingResults.best.similarity.toFixed(1)}%</span>
-                  <span className="text-[10px] text-[#70685c] block">Dist: {matchingResults.best.distance.toFixed(4)}</span>
+                <div className="flex min-[420px]:block items-baseline justify-between gap-3 text-left min-[420px]:text-right font-mono shrink-0 border-t min-[420px]:border-t-0 border-[#261616] pt-2 min-[420px]:pt-0">
+                  <span className="text-xs text-[#9b9485] min-[420px]:block">Fit Accuracy</span>
+                  <div className="flex min-[420px]:block items-baseline gap-2.5">
+                    <span className="text-base sm:text-lg font-black text-emerald-400 min-[420px]:block">{matchingResults.best.similarity.toFixed(1)}%</span>
+                    <span className="text-xs text-[#8c8476] min-[420px]:block">Dist: {matchingResults.best.distance.toFixed(4)}</span>
+                  </div>
                 </div>
               </div>
             )}
 
             {/* Top 10 Closest List */}
-            <div className="flex flex-col gap-1">
-              <span className="text-xs text-[#ff7043] font-mono uppercase tracking-wider font-bold block">Top 10 Closest Dimension Biomes:</span>
-              <div className="flex flex-col gap-1 max-h-36 overflow-y-auto pr-1">
+            <div className="flex flex-col gap-1.5 min-w-0">
+              <span className="text-[13px] text-[#ff7043] font-mono uppercase tracking-wider font-bold block">Top 10 Closest Dimension Biomes:</span>
+              <div className="flex flex-col gap-1.5 max-h-44 overflow-y-auto pr-1">
                 {matchingResults.topMatches.map((match, idx) => (
                   <div 
                     key={match.biome.id}
                     onClick={() => setSelectedBiomeId(match.biome.id)}
-                    className="flex items-center justify-between p-1 rounded bg-[#0d0909] border border-[#1f1313] hover:border-[#ff7043]/30 transition cursor-pointer"
+                    className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-[#0e0909] border border-[#221414] hover:border-[#ff7043]/40 hover:bg-[#140c0c] transition-colors cursor-pointer min-w-0"
                   >
-                    <div className="flex items-center gap-1.5 truncate flex-1 min-w-0 pr-2">
-                      <span className="text-[10px] font-mono text-[#70685c] w-3.5 text-right shrink-0">#{idx + 1}</span>
-                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: match.biome.color }} />
-                      <span className="text-xs text-white font-bold font-mono truncate">{match.biome.name}</span>
-                      <span className="text-[10px] bg-[#110c0c] text-[#70685c] font-mono px-1 py-0.2 rounded shrink-0">
-                        R#{match.matchedPointIdx + 1}
+                    <div className="flex items-center gap-2 truncate flex-1 min-w-0">
+                      <span className="text-xs font-mono text-[#8c8476] w-5 text-right shrink-0">#{idx + 1}</span>
+                      <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: match.biome.color }} />
+                      <span className="text-[13px] text-white font-bold font-mono truncate">{match.biome.name}</span>
+                      <span className="text-xs text-[#8c8476] font-mono shrink-0">
+                        · R#{match.matchedPointIdx + 1}
                       </span>
                     </div>
-                    <div className="flex items-center gap-2.5 font-mono text-xs shrink-0">
-                      <span className="text-[#8c8779] whitespace-nowrap">Dist: <strong className="text-white">{match.distance.toFixed(3)}</strong></span>
-                      <span className={`font-bold w-9 text-right ${match.similarity > 75 ? "text-emerald-400" : match.similarity > 40 ? "text-sky-400" : "text-[#8c8779]"}`}>
+                    <div className="flex items-center gap-2.5 font-mono text-xs sm:text-[13px] shrink-0">
+                      <span className="text-[#9b9485] whitespace-nowrap">Dist: <strong className="text-white">{match.distance.toFixed(3)}</strong></span>
+                      <span className={`font-bold w-9 text-right ${match.similarity > 75 ? "text-emerald-400" : match.similarity > 40 ? "text-sky-400" : "text-[#9b9485]"}`}>
                         {match.similarity.toFixed(0)}%
                       </span>
                     </div>
@@ -2246,31 +2309,22 @@ export default function App() {
       </main>
 
       {/* FOOTER STATS SECTION */}
-      <footer className="border-t border-[#1c1212] bg-[#0c0808] py-2 px-4 text-center text-xs text-[#70685c] shrink-0">
-        <div className="max-w-[1700px] mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 font-mono">
-          <div className="flex items-center justify-center sm:justify-start gap-1">
+      <footer className="border-t border-[#221414] bg-[#0c0808] py-2 sm:py-2.5 px-3 sm:px-6 text-center text-[11px] sm:text-[13px] text-[#8c8476] shrink-0">
+        <div className="max-w-[1720px] mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-2 font-mono min-w-0">
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1 min-w-0">
             {/* SECRET BUTTON: Hidden in plain sight on the copyright glyph */}
             <button
               type="button"
               onClick={() => setShowStatsModal(true)}
-              className="text-[#70685c] hover:text-[#ff7043] transition-colors cursor-pointer select-none"
+              className="text-[#8c8476] hover:text-[#ff7043] transition-colors cursor-pointer select-none px-1"
               title="Matrix Diagnostics & Telemetry"
             >
               ©
             </button>
-            <span>2026 Mojang AB. Minecraft and worldgen variables are registered trademarks.</span>
+            <span className="break-words">2026 Mojang AB. Minecraft and worldgen variables are registered trademarks.</span>
           </div>
-          <div className="flex items-center justify-center sm:justify-end gap-2">
-            <span>Precision 6D Multi-Noise matrix with optimized rendering and responsive layout.</span>
-            {/* SECRET BUTTON: Subtle status indicator */}
-            <button
-              type="button"
-              onClick={() => setShowStatsModal(true)}
-              className="text-[11px] text-[#42221e] hover:text-[#ff7043] transition-colors cursor-pointer"
-              title="Visitor Analytics & Telemetry"
-            >
-              [stats]
-            </button>
+          <div className="hidden sm:flex flex-wrap items-center justify-center sm:justify-end gap-2 min-w-0">
+            <span className="break-words">Precision 6D Multi-Noise matrix with optimized rendering and responsive layout.</span>
           </div>
         </div>
       </footer>
@@ -2279,23 +2333,27 @@ export default function App() {
       <AnimatePresence>
         {showHelpNoteModal && (
           <div 
-            className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/80 backdrop-blur-sm cursor-pointer"
+            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm cursor-pointer"
             onClick={() => setShowHelpNoteModal(false)}
           >
-            <div 
-              className="bg-[#0c0808] border border-[#521c16] rounded-xl max-w-2xl w-full p-4 sm:p-6 shadow-2xl flex flex-col gap-4 max-h-[85vh] overflow-y-auto text-[#a4a090] font-mono cursor-default"
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.98, y: 6 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.98, y: 4 }}
+              transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+              className="bg-[#0c0808] border border-[#521c16] rounded-xl max-w-2xl w-full p-4 sm:p-6 shadow-2xl flex flex-col gap-4 max-h-[85vh] overflow-y-auto text-[#b4ae9e] font-mono cursor-default min-w-0"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Modal Header */}
-              <div className="flex items-center justify-between border-b border-[#221313] pb-3">
-                <div className="flex items-center gap-2">
-                  <FileText className="h-5 w-5 text-[#ff7043]" />
-                  <h3 className="text-base font-bold text-white">Backwoods Biome Calculator Help Notes</h3>
+              <div className="flex items-center justify-between border-b border-[#221313] pb-3.5 gap-2 min-w-0">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <FileText className="h-5 w-5 text-[#ff7043] shrink-0" />
+                  <h3 className="text-base sm:text-lg font-bold text-white truncate">Backwoods Biome Calculator Help Notes</h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowHelpNoteModal(false)}
-                  className="p-1 rounded bg-[#160b0a] border border-[#301614] hover:border-[#ff7043] text-[#ff7043] hover:text-white transition cursor-pointer"
+                  className="p-2 rounded-lg bg-[#160b0a] border border-[#3a1a17] hover:border-[#ff7043] text-[#ff7043] hover:text-white transition-colors cursor-pointer shrink-0"
                   title="Close help note (Esc)"
                 >
                   <X className="h-4 w-4" />
@@ -2303,13 +2361,13 @@ export default function App() {
               </div>
 
               {/* Modal Body */}
-              <div className="flex flex-col gap-3 text-xs leading-relaxed">
-                <div className="bg-[#110c0c] border border-[#221313] p-3 rounded-lg">
-                  <h4 className="text-sm font-bold text-[#ff7043] uppercase mb-1">1. 6D Multi-Noise Parameters</h4>
-                  <p className="text-[#c4beaf] mb-2">
+              <div className="flex flex-col gap-3 text-[13px] leading-relaxed">
+                <div className="bg-[#110c0c] border border-[#261616] p-3.5 rounded-xl">
+                  <h4 className="text-sm font-bold text-[#ff7043] uppercase mb-1.5">1. 6D Multi-Noise Parameters</h4>
+                  <p className="text-[#c9c3b4] mb-2">
                     Minecraft 1.18+ and Backwoods use six continuous noise channels to position biomes across coordinate space:
                   </p>
-                  <ul className="list-disc list-inside space-y-1 text-[#8c8779]">
+                  <ul className="list-disc list-inside space-y-1 text-[#9b9485]">
                     <li><strong className="text-[#ff8a65]">Temperature:</strong> Cold / frozen (-1.0) to hot / arid (+1.0).</li>
                     <li><strong className="text-[#4db6ac]">Humidity:</strong> Arid / dry (-1.0) to dense vegetation / swamp (+1.0).</li>
                     <li><strong className="text-[#9ccc65]">Continentalness:</strong> Deep oceans (-1.0) to coast (0.0) to far inland (+1.0).</li>
@@ -2319,41 +2377,41 @@ export default function App() {
                   </ul>
                 </div>
 
-                <div className="bg-[#110c0c] border border-[#221313] p-3 rounded-lg">
-                  <h4 className="text-sm font-bold text-[#4db6ac] uppercase mb-1">2. Matching Rules</h4>
-                  <p className="text-[#c4beaf]">
+                <div className="bg-[#110c0c] border border-[#261616] p-3.5 rounded-xl">
+                  <h4 className="text-sm font-bold text-[#4db6ac] uppercase mb-1.5">2. Matching Rules</h4>
+                  <p className="text-[#c9c3b4]">
                     <strong className="text-white">Clamped (Real):</strong> Matches biomes by clamping coordinates to range boundaries, simulating true multi-box placement.<br />
                     <strong className="text-white">Midpoint:</strong> Fast Euclidean straight-line distance approximation to region centers.
                   </p>
                 </div>
 
-                <div className="bg-[#110c0c] border border-[#221313] p-3 rounded-lg">
-                  <h4 className="text-sm font-bold text-[#9ccc65] uppercase mb-1">3. MCreator Export & Sandbox Customization</h4>
-                  <p className="text-[#c4beaf]">
+                <div className="bg-[#110c0c] border border-[#261616] p-3.5 rounded-xl">
+                  <h4 className="text-sm font-bold text-[#9ccc65] uppercase mb-1.5">3. MCreator Export & Sandbox Customization</h4>
+                  <p className="text-[#c9c3b4]">
                     Use the <em>MCreator Parameter Exporter</em> accordion below the sliders to click-to-copy exact min and max bounds for your MCreator workspace JSON. You can also select the <em>Custom Sandbox</em> dimension to create and tune your own biomes with persistent local storage.
                   </p>
                 </div>
 
-                <div className="bg-[#1a0c0c] border border-[#521c16] p-3 rounded-lg text-xs">
-                  <h4 className="text-sm font-bold text-[#ff7043] uppercase mb-1">4. Repository & Deployment Reminders</h4>
-                  <p className="text-[#c4beaf]">
+                <div className="bg-[#1a0c0c] border border-[#521c16] p-3.5 rounded-xl text-[13px]">
+                  <h4 className="text-sm font-bold text-[#ff7043] uppercase mb-1.5">4. Repository & Deployment Reminders</h4>
+                  <p className="text-[#c9c3b4]">
                     Never delete <code className="text-[#ffab91]">.github/workflows/deploy.yml</code>. It is mandatory for GitHub Pages deployment. Always ensure dropdowns and buttons follow the app's dark ember theme.
                   </p>
                 </div>
               </div>
 
               {/* Modal Footer */}
-              <div className="border-t border-[#221313] pt-3 flex justify-between items-center text-xs text-[#70685c]">
-                <span>Press <kbd className="px-1.5 py-0.5 bg-[#1a0f0e] border border-[#521c16] rounded text-[#ff7043]">Esc</kbd> to close</span>
+              <div className="border-t border-[#221313] pt-3.5 flex justify-between items-center text-[13px] text-[#8c8476]">
+                <span>Press <kbd className="px-2 py-0.5 bg-[#1a0f0e] border border-[#521c16] rounded text-[#ff7043]">Esc</kbd> to close</span>
                 <button
                   type="button"
                   onClick={() => setShowHelpNoteModal(false)}
-                  className="px-4 py-1.5 bg-[#ff7043] hover:bg-[#ff8a65] text-[#080808] font-bold text-xs rounded transition cursor-pointer"
+                  className="px-4 py-2 bg-[#ff7043] hover:bg-[#ff8a65] text-[#080808] font-bold text-[13px] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   Close Help Notes
                 </button>
               </div>
-            </div>
+            </motion.div>
           </div>
         )}
       </AnimatePresence>
@@ -2362,32 +2420,36 @@ export default function App() {
       <AnimatePresence>
         {showStatsModal && (
           <div 
-            className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/85 backdrop-blur-md cursor-pointer"
+            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md cursor-pointer"
             onClick={() => setShowStatsModal(false)}
           >
-            <div 
-              className="bg-[#0c0808] border border-[#521c16] rounded-xl max-w-2xl w-full p-4 sm:p-6 shadow-2xl flex flex-col gap-4 max-h-[88vh] overflow-y-auto text-[#a4a090] font-mono cursor-default"
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.98, y: 6 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.98, y: 4 }}
+              transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+              className="bg-[#0c0808] border border-[#521c16] rounded-xl max-w-2xl w-full p-4 sm:p-6 shadow-2xl flex flex-col gap-4 max-h-[88vh] overflow-y-auto text-[#b4ae9e] font-mono cursor-default min-w-0"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Modal Header */}
-              <div className="flex items-center justify-between border-b border-[#221313] pb-3">
-                <div className="flex items-center gap-2.5">
-                  <BarChart2 className="h-5 w-5 text-[#ff7043]" />
-                  <div>
-                    <h3 className="text-base font-bold text-white flex items-center gap-2">
-                      Visitor Analytics & Telemetry
-                      <span className="flex items-center gap-1.5 text-[10px] bg-[#121f15] text-[#81c784] px-2 py-0.5 rounded border border-[#204928]">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              <div className="flex items-center justify-between border-b border-[#221313] pb-3.5 gap-2 min-w-0">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <BarChart2 className="h-5 w-5 text-[#ff7043] shrink-0" />
+                  <div className="min-w-0">
+                    <h3 className="text-base sm:text-lg font-bold text-white flex items-center gap-2.5 flex-wrap">
+                      <span>Visitor Analytics & Telemetry</span>
+                      <span className="flex items-center gap-1.5 text-xs text-[#81c784] font-semibold">
+                        <span className="h-2 w-2 rounded-full bg-emerald-400"></span>
                         Live Firestore
                       </span>
                     </h3>
-                    <p className="text-xs text-[#8c8779]">Real-time visitor counts and device telemetry controls</p>
+                    <p className="text-xs sm:text-[13px] text-[#9b9485]">Real-time visitor counts and device telemetry controls</p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowStatsModal(false)}
-                  className="p-1 rounded bg-[#160b0a] border border-[#301614] hover:border-[#ff7043] text-[#ff7043] hover:text-white transition cursor-pointer"
+                  className="p-2 rounded-lg bg-[#160b0a] border border-[#3a1a17] hover:border-[#ff7043] text-[#ff7043] hover:text-white transition-colors cursor-pointer shrink-0"
                   title="Close analytics (Esc)"
                 >
                   <X className="h-4 w-4" />
@@ -2396,83 +2458,83 @@ export default function App() {
 
               {/* Status Alert Banner if updated */}
               {trackingNotice && (
-                <div className="bg-[#1f1110] border border-[#ff7043] text-[#ffab91] px-3 py-2 rounded-lg text-xs flex items-center gap-2 animate-fadeIn">
+                <div className="bg-[#1f1110] border border-[#ff7043] text-[#ffab91] px-3.5 py-2.5 rounded-lg text-[13px] flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-[#ff7043] shrink-0" />
                   <span>{trackingNotice}</span>
                 </div>
               )}
 
               {/* Analytics Key Metrics Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <div className="bg-[#110c0c] border border-[#221313] p-2.5 rounded-lg flex flex-col justify-between">
-                  <div className="flex items-center justify-between text-[#8c8779] text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="bg-[#110c0c] border border-[#261616] p-3 rounded-xl flex flex-col justify-between">
+                  <div className="flex items-center justify-between text-[#9b9485] text-[13px]">
                     <span>Total Views</span>
-                    <TrendingUp className="h-3.5 w-3.5 text-[#ff7043]" />
+                    <TrendingUp className="h-4 w-4 text-[#ff7043]" />
                   </div>
-                  <span className="text-lg font-bold text-white mt-1">{analytics.totalVisits}</span>
-                  <span className="text-[10px] text-[#70685c]">All-time page loads</span>
+                  <span className="text-xl font-bold text-white mt-1.5">{analytics.totalVisits}</span>
+                  <span className="text-xs text-[#8c8476]">All-time page loads</span>
                 </div>
 
-                <div className="bg-[#110c0c] border border-[#221313] p-2.5 rounded-lg flex flex-col justify-between">
-                  <div className="flex items-center justify-between text-[#8c8779] text-xs">
+                <div className="bg-[#110c0c] border border-[#261616] p-3 rounded-xl flex flex-col justify-between">
+                  <div className="flex items-center justify-between text-[#9b9485] text-[13px]">
                     <span>Unique Users</span>
-                    <Users className="h-3.5 w-3.5 text-[#4db6ac]" />
+                    <Users className="h-4 w-4 text-[#4db6ac]" />
                   </div>
-                  <span className="text-lg font-bold text-white mt-1">{analytics.uniqueVisitors}</span>
-                  <span className="text-[10px] text-[#70685c]">Distinct browser profiles</span>
+                  <span className="text-xl font-bold text-white mt-1.5">{analytics.uniqueVisitors}</span>
+                  <span className="text-xs text-[#8c8476]">Distinct browser profiles</span>
                 </div>
 
-                <div className="bg-[#110c0c] border border-[#221313] p-2.5 rounded-lg flex flex-col justify-between">
-                  <div className="flex items-center justify-between text-[#8c8779] text-xs">
+                <div className="bg-[#110c0c] border border-[#261616] p-3 rounded-xl flex flex-col justify-between">
+                  <div className="flex items-center justify-between text-[#9b9485] text-[13px]">
                     <span>Today</span>
-                    <Clock className="h-3.5 w-3.5 text-[#9ccc65]" />
+                    <Clock className="h-4 w-4 text-[#9ccc65]" />
                   </div>
-                  <span className="text-lg font-bold text-white mt-1">{analytics.todayVisits}</span>
-                  <span className="text-[10px] text-[#70685c]">Active sessions today</span>
+                  <span className="text-xl font-bold text-white mt-1.5">{analytics.todayVisits}</span>
+                  <span className="text-xs text-[#8c8476]">Active sessions today</span>
                 </div>
 
-                <div className="bg-[#110c0c] border border-[#221313] p-2.5 rounded-lg flex flex-col justify-between">
-                  <div className="flex items-center justify-between text-[#8c8779] text-xs">
+                <div className="bg-[#110c0c] border border-[#261616] p-3 rounded-xl flex flex-col justify-between">
+                  <div className="flex items-center justify-between text-[#9b9485] text-[13px]">
                     <span>This Device</span>
                     {trackingOptedOut ? (
-                      <EyeOff className="h-3.5 w-3.5 text-rose-400" />
+                      <EyeOff className="h-4 w-4 text-rose-400" />
                     ) : (
-                      <Eye className="h-3.5 w-3.5 text-emerald-400" />
+                      <Eye className="h-4 w-4 text-emerald-400" />
                     )}
                   </div>
-                  <span className={`text-xs font-bold mt-1 ${trackingOptedOut ? "text-rose-400" : "text-emerald-400"}`}>
+                  <span className={`text-[13px] font-bold mt-1.5 ${trackingOptedOut ? "text-rose-400" : "text-emerald-400"}`}>
                     {trackingOptedOut ? "Opted Out" : "Tracking Active"}
                   </span>
-                  <span className="text-[10px] text-[#70685c]">
+                  <span className="text-xs text-[#8c8476]">
                     {trackingOptedOut ? "Excluded from stats" : "Logged in Firestore"}
                   </span>
                 </div>
               </div>
 
               {/* PRIVACY CONTROL BOX: DOUBLE-CLICK TO STOP TRACKING DEVICE */}
-              <div className="bg-[#140a09] border border-[#521c16] p-3 sm:p-4 rounded-xl flex flex-col gap-2.5">
-                <div className="flex items-center justify-between flex-wrap gap-1">
+              <div className="bg-[#140a09] border border-[#521c16] p-3.5 sm:p-4 rounded-xl flex flex-col gap-3">
+                <div className="flex items-center justify-between flex-wrap gap-1.5">
                   <div className="flex items-center gap-2">
-                    <Shield className="h-4 w-4 text-[#ff7043]" />
-                    <h4 className="text-xs sm:text-sm font-bold text-white uppercase tracking-wider">
+                    <Shield className="h-4.5 w-4.5 text-[#ff7043]" />
+                    <h4 className="text-sm font-bold text-white uppercase tracking-wider">
                       Device Privacy & Opt-Out Control
                     </h4>
                   </div>
-                  <span className="text-[10px] bg-[#221010] text-[#ff8a65] px-2 py-0.5 rounded border border-[#521313]">
+                  <span className="text-xs text-[#ff8a65] font-semibold">
                     Security Protocol
                   </span>
                 </div>
 
-                <p className="text-xs text-[#c4beaf] leading-relaxed">
+                <p className="text-[13px] text-[#c9c3b4] leading-relaxed">
                   To protect your privacy or exclude developer/author visits from community metrics, you can stop tracking this device.
                 </p>
 
                 {/* DOUBLE-CLICK ACTION BUTTON */}
-                <div className="flex flex-col gap-1.5 pt-1">
+                <div className="flex flex-col gap-2 pt-1">
                   <button
                     type="button"
                     onDoubleClick={handleToggleDeviceTracking}
-                    className={`w-full py-2.5 px-3 rounded-lg font-mono font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer select-none border shadow-md ${
+                    className={`w-full py-3 px-4 rounded-lg font-mono font-bold text-[13px] flex items-center justify-center gap-2 transition-colors cursor-pointer select-none border shadow-md ${
                       trackingOptedOut
                         ? "bg-[#142914] hover:bg-[#1b381b] text-emerald-300 border-[#235e23]"
                         : "bg-[#240e0b] hover:bg-[#331410] text-[#ff7043] hover:text-[#ff8a65] border-[#732219]"
@@ -2484,42 +2546,42 @@ export default function App() {
                       ? "Double-Click to Re-enable Tracking for This Device"
                       : "Double-Click to Stop Tracking My Device"}
                   </button>
-                  <p className="text-[10px] text-[#70685c] text-center">
-                    Note: A fast <strong className="text-[#a4a090]">double-click</strong> is strictly required to prevent accidental toggling.
+                  <p className="text-xs text-[#8c8476] text-center">
+                    Note: A fast <strong className="text-[#b4ae9e]">double-click</strong> is strictly required to prevent accidental toggling.
                   </p>
                 </div>
               </div>
 
               {/* RECENT SESSION LOG TABLE */}
-              <div className="bg-[#110c0c] border border-[#221313] p-3 rounded-xl flex flex-col gap-2">
+              <div className="bg-[#110c0c] border border-[#261616] p-3.5 rounded-xl flex flex-col gap-2.5">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold text-[#ff7043] uppercase tracking-wider flex items-center gap-1.5">
-                    <Laptop className="h-3.5 w-3.5 text-[#ff7043]" />
+                  <h4 className="text-[13px] font-bold text-[#ff7043] uppercase tracking-wider flex items-center gap-2">
+                    <Laptop className="h-4 w-4 text-[#ff7043]" />
                     Recent Recorded Sessions
                   </h4>
-                  <span className="text-[10px] text-[#70685c]">Last {analytics.records.length} entries</span>
+                  <span className="text-xs text-[#8c8476]">Last {analytics.records.length} entries</span>
                 </div>
 
-                <div className="divide-y divide-[#1f1313] max-h-40 overflow-y-auto pr-1">
+                <div className="divide-y divide-[#1f1313] max-h-44 overflow-y-auto pr-1.5">
                   {analytics.records.length === 0 ? (
-                    <div className="py-4 text-center text-xs text-[#70685c]">
+                    <div className="py-4 text-center text-[13px] text-[#8c8476]">
                       {trackingOptedOut
                         ? "Device tracking is stopped. Double-click above to re-enable logging."
                         : "Waiting for first live visitor session..."}
                     </div>
                   ) : (
                     analytics.records.map((rec) => (
-                      <div key={rec.id} className="py-1.5 flex items-center justify-between text-xs font-mono">
-                        <div className="flex items-center gap-2 truncate pr-2">
-                          <span className="text-[#70685c] text-[10px] w-12 shrink-0">{rec.timestamp}</span>
+                      <div key={rec.id} className="py-2 flex items-center justify-between gap-2 text-[13px] font-mono min-w-0">
+                        <div className="flex items-center gap-2.5 truncate min-w-0 flex-1">
+                          <span className="text-[#8c8476] text-xs w-14 shrink-0">{rec.timestamp}</span>
                           <span className="text-white truncate">{rec.device}</span>
                           {rec.isCurrentDevice && (
-                            <span className="text-[9px] bg-[#221010] text-[#ff7043] border border-[#521313] px-1 py-0.2 rounded font-bold shrink-0">
-                              YOU
+                            <span className="text-xs text-[#ff7043] font-bold shrink-0">
+                              · YOU
                             </span>
                           )}
                         </div>
-                        <span className="text-[#8c8779] text-[10px] shrink-0">{rec.resolution}</span>
+                        <span className="text-[#9b9485] text-xs shrink-0">{rec.resolution}</span>
                       </div>
                     ))
                   )}
@@ -2527,17 +2589,17 @@ export default function App() {
               </div>
 
               {/* Modal Footer */}
-              <div className="border-t border-[#221313] pt-3 flex justify-between items-center text-xs text-[#70685c]">
-                <span>Press <kbd className="px-1.5 py-0.5 bg-[#1a0f0e] border border-[#521c16] rounded text-[#ff7043]">Esc</kbd> to close</span>
+              <div className="border-t border-[#221313] pt-3.5 flex justify-between items-center text-[13px] text-[#8c8476]">
+                <span>Press <kbd className="px-2 py-0.5 bg-[#1a0f0e] border border-[#521c16] rounded text-[#ff7043]">Esc</kbd> to close</span>
                 <button
                   type="button"
                   onClick={() => setShowStatsModal(false)}
-                  className="px-4 py-1.5 bg-[#ff7043] hover:bg-[#ff8a65] text-[#080808] font-bold text-xs rounded transition cursor-pointer"
+                  className="px-4 py-2 bg-[#ff7043] hover:bg-[#ff8a65] text-[#080808] font-bold text-[13px] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   Close Analytics
                 </button>
               </div>
-            </div>
+            </motion.div>
           </div>
         )}
       </AnimatePresence>
